@@ -1,67 +1,66 @@
 # Architecture decisions
 
-This document is the source of truth for project constraints. Update it when a decision is explicitly changed.
-
 ## Locked decisions
 
 | Topic | Decision |
 |---|---|
-| Region | `ap-southeast-2` (Sydney) |
-| Environment | STAGING is the current build scope |
-| Application source | Existing application code is frozen; no code changes |
-| Docker images | Keep the exact existing image tags listed in `ARCHITECTURE.md` |
-| App deployment | Docker Compose on standalone EC2 instances |
-| App compute lifecycle | Create once; stop/start the same instances daily; do not use an ASG |
-| App services | Backend, frontend/Nginx, chat and one-shot migration service |
+| Region / scope | `ap-southeast-2` (Sydney), STAGING |
+| Application source and images | Frozen; no source changes, rebuilds, or image-tag changes |
+| Application compute | EC2 Auto Scaling Group (ASG) |
+| Daily app lifecycle | ASG desired capacity scales up in the morning and to zero in the evening |
+| App instance lifecycle | Application EC2 instances are terminated daily; new instances launch next morning |
+| App persistent storage | Detach persistent EBS data volumes before termination; reattach them to replacement instances |
+| App deployment | Docker Compose with existing images |
 | Data services | MongoDB 7 and Redis 7 on a separate database EC2 |
-| PostgreSQL | Amazon RDS |
-| MongoDB persistence | Dedicated EBS filesystem mounted at `/data/mongodb` |
 | Database EC2 lifecycle | Stop/start; retain instance and attached EBS volumes |
+| MongoDB persistence | Dedicated EBS filesystem mounted at `/data/mongodb` |
 | Redis persistence | Disabled; cache/Pub/Sub is disposable |
-| Database network | Stable private IPv4; no public database ingress |
+| PostgreSQL | Amazon RDS, initial Single-AZ; stop/start, do not delete |
 | App configuration | Private S3 object, refreshed when ALB DNS changes; delivered by SSM |
 | Database configuration | Local protected `.env` on persistent database EC2 |
-| Terraform state | Private S3 backend, separate prefix from application config |
-| State locking | S3 backend native lock file, subject to Terraform version support |
-| Remote administration | SSM; no public SSH requirement |
+| Terraform state | Private S3 backend, separate prefixes for state/config/runtime metadata |
+| Remote administration | SSM; no public SSH |
 | Automation | EventBridge + Step Functions + CodeBuild + Lambda |
-| Observability | CloudWatch |
-| Notifications | SES sends current healthy ALB endpoint |
-| DNS | Use AWS ALB-generated DNS; no purchased domain or Route 53 hosted zone |
-| Data safety | Daily shutdown must not delete RDS, MongoDB EBS, database EC2, or application EC2 |
+| Observability / notifications | CloudWatch / SES |
+| DNS | ALB-generated DNS; no purchased domain or Route 53 hosted zone |
 
-## Decisions requiring resolution before related Terraform is implemented
+## ASG and persistent EBS lifecycle
 
-### 1. ALB and application origin update ordering
+### Morning scale-out
+1. Set ASG desired capacity to the required number.
+2. ASG launches fresh EC2 instances in the configured private subnets.
+3. A launch lifecycle hook pauses instance launch completion.
+4. Lambda identifies the instance Availability Zone and attaches the matching preserved EBS data volume.
+5. Mount the volume, retrieve the current app environment from S3 through SSM, and start deployment.
+6. Complete the lifecycle action; instance becomes InService and registers with the ALB.
 
-ALB DNS is generated when the ALB is created. The startup workflow must create the ALB, publish its DNS into the application S3 environment object, deliver that object through SSM, then start/recreate containers and wait for target health. The frontend image uses relative paths and does not require rebuilding.
+### Evening scale-in
+1. Drain application traffic and stop Compose services.
+2. ASG desired capacity is set to zero.
+3. A termination lifecycle hook pauses termination.
+4. Lambda detaches the persistent EBS data volume and verifies it is available.
+5. Complete the lifecycle action; ASG terminates the EC2 instance.
+6. The EBS data volume remains available for the next launch.
 
-**Status: Agreed workflow; exact workflow implementation pending.**
+**Important storage/AZ constraint:** EBS volumes are AZ-scoped. Maintain a persistent volume per application AZ and ensure a replacement instance attaches only the volume in its own AZ. ASG placement and AZ rebalance behavior must be designed so a volume is never attached across AZs. Root volumes are disposable; anything that must survive daily termination belongs on the persistent data volume or in durable AWS storage.
 
-### 2. NAT Gateway lifecycle
+Do not rely on ASG termination alone to preserve attached EBS volumes. Configure explicit lifecycle hooks and volume-detach automation, and test failure/timeout paths before enabling the daily schedule.
 
-NAT Gateway has hourly and data-processing costs. Decide whether it remains provisioned overnight or is removed and recreated with its EIP and route updates. Do not let daily Terraform destroy the persistent network accidentally.
+## Other implementation decisions still pending
 
-**Status: Pending cost/lifecycle implementation.**
-
-### 3. RDS availability and schedule
-
-Initial design is Single-AZ to control cost. RDS stop is temporary: AWS automatically restarts a DB instance after seven consecutive days stopped. Startup/shutdown workflows must handle RDS state transitions and this limit.
-
-**Status: Single-AZ initial baseline; automation pending.**
-
-### 4. EBS mount and Docker startup ordering
-
-The MongoDB EBS volume must be formatted only on first creation, mounted persistently via UUID in `/etc/fstab`, and mounted before Docker Compose starts. Never format an existing data volume during instance boot.
-
-**Status: Design agreed; implementation pending.**
+- NAT Gateway overnight lifecycle and cost.
+- Exact ASG desired/min/max capacity and instance type.
+- Persistent app EBS volume size, mount path, encryption and AZ mapping.
+- Lifecycle-hook failure handling and recovery if detach/attach fails.
+- RDS stop/start orchestration, including its seven-day automatic restart behavior.
+- First-boot-only filesystem creation and safe UUID-based mounts for MongoDB EBS.
 
 ## Change control
 
-- Do not modify application source or rebuild application images.
-- Do not use Secrets Manager for this project; use the agreed private S3 environment-file pattern.
-- Do not store real credentials in Git.
-- Do not run a daily full Terraform destroy.
-- Keep persistent and temporary infrastructure in separate Terraform state boundaries.
-- Application EC2 instances are standalone persistent instances: daily automation uses stop/start APIs, never ASG desired-capacity changes or instance termination.
-- A decision is not complete until implemented and verified.
+- Do not modify application source or rebuild existing images.
+- Do not use Secrets Manager; use the agreed private S3 environment-file pattern.
+- Never commit real credentials.
+- Never run a daily full Terraform destroy.
+- Keep persistent foundation/data and temporary ALB resources in separate Terraform state boundaries.
+- Daily application shutdown means ASG scale-in to zero after persistent EBS volumes are safely detached; it does not mean preserving the EC2 instance.
+- A decision is complete only after implementation and verification.
