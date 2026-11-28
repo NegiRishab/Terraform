@@ -24,7 +24,7 @@ AWS VPC (two Availability Zones)
   ├── Public subnets
   │     └── Application Load Balancer (temporary daily resource)
   └── Private subnets
-        ├── Application EC2 compute
+        ├── Standalone application EC2 instances (persistent; stop/start daily)
         │     ├── Existing backend image
         │     ├── Existing frontend/Nginx image
         │     └── Existing chat image
@@ -47,7 +47,15 @@ CloudWatch -> logs, metrics, alarms
 SES -> staging endpoint notification
 ```
 
-## 3. Application containers
+## 3. Application containers and compute
+
+The application runs on **standalone EC2 instances, not an Auto Scaling Group**. Terraform creates the instances once. Daily lifecycle automation stops and starts those same instances; it never sets ASG desired capacity to zero and never terminates/replaces them as part of normal shutdown.
+
+- Instances stay in private subnets with no public IP.
+- Use an instance profile for SSM and narrowly scoped access to the application config S3 object.
+- Keep attached EBS volumes across stop/start.
+- The ALB target group registers the fixed application instance targets. Startup must wait for EC2 and the application to become healthy before sending the endpoint notification.
+- This design prioritizes preserving the same instances over automatic horizontal scaling/self-healing. If an instance is manually terminated or fails permanently, replacement is an explicit recovery operation, not daily lifecycle behavior.
 
 The application EC2 runs only these existing images:
 
@@ -110,39 +118,38 @@ S3 controls:
 ### Morning startup
 
 1. EventBridge starts the startup Step Functions workflow.
-2. Lambda starts persistent stopped resources: database EC2 and RDS.
-3. Wait for database EC2, EBS mount, MongoDB/Redis health and RDS availability.
+2. Lambda starts persistent stopped resources: database EC2, application EC2 instances and RDS.
+3. Wait for EC2 instances, database EBS mount, MongoDB/Redis health and RDS availability.
 4. CodeBuild applies the temporary application-edge resources, including the ALB and target group, using the designated Terraform state.
-5. Start or provision application compute according to the final compute lifecycle decision.
-6. Read the newly created ALB DNS name and update the application environment object in S3.
-7. Use SSM to download the refreshed environment file with restrictive permissions.
-8. Run the migration container as a controlled one-shot operation, then start/recreate application Compose services.
-9. Wait for ALB target health and verify application health.
-10. Send the endpoint notification through SES only after the application is healthy.
+5. Read the newly created ALB DNS name and update the application environment object in S3.
+6. Use SSM to download the refreshed environment file with restrictive permissions to each application EC2 instance.
+7. Run the migration container as a controlled one-shot operation, then start/recreate application Compose services.
+8. Wait for ALB target health and verify application health.
+9. Send the endpoint notification through SES only after the application is healthy.
 
 ### Evening shutdown
 
-1. Stop application services cleanly.
-2. Stop application EC2 according to the final compute lifecycle decision; do not destroy persistent application data.
+1. Stop application services cleanly on each application EC2 instance.
+2. Stop the same application EC2 instances; do not terminate them or delete attached EBS volumes.
 3. Delete temporary ALB resources through the dedicated temporary Terraform state.
 4. Stop database EC2 cleanly; retain its root and data EBS volumes.
 5. Stop RDS; do not delete it.
-6. Retain VPC, subnets, security groups, S3 backend/configuration, IAM, automation resources, database EBS and RDS storage.
+6. Retain VPC, subnets, security groups, S3 backend/configuration, IAM, automation resources, database EBS, application EC2/EBS and RDS storage.
 
 RDS stopped instances automatically restart after seven consecutive days. The schedule and runbook must account for this AWS behavior.
 
 ## 9. Automation responsibilities
 
-- **Terraform:** create/update/destroy AWS infrastructure. Separate persistent foundation, persistent data/compute, and temporary ALB state/configuration so daily cleanup cannot destroy data.
+- **Terraform:** create/update/destroy AWS infrastructure. Separate persistent foundation, persistent compute/data, and temporary ALB state/configuration so daily cleanup cannot destroy data or EC2 instances.
 - **S3 backend:** remote Terraform state and native S3 lock file. Bootstrap bucket before initializing the main backend.
 - **EventBridge:** scheduled startup/shutdown triggers.
 - **Step Functions:** coordinate ordered operations, waits, retries and failure paths.
 - **CodeBuild:** run reviewed Terraform plans/applies/destroys.
-- **Lambda (Boto3):** start/stop EC2 and RDS, inspect status and perform narrowly scoped AWS API actions.
+- **Lambda (Boto3):** start/stop existing EC2 and RDS instances, inspect status and perform narrowly scoped AWS API actions. Do not terminate application or database instances.
 - **SSM:** download the application environment file and run deployment commands without SSH.
 - **CloudWatch:** central logs, metrics and alarms.
 - **SES:** notify the team after the application is healthy and the current ALB endpoint is known.
 
-## 10. Explicitly unresolved design gate
+## 10. Operational trade-off
 
-The requirement to stop and preserve application EC2 instances conflicts with a conventional Auto Scaling Group lifecycle that replaces stopped/unhealthy instances. Do not implement an ASG or daily EC2 stop workflow until the compute model is settled. The repository records this as a blocking decision rather than silently choosing an incompatible design.
+Standalone EC2 instances satisfy the stop-and-preserve requirement but do not provide ASG self-healing or automatic horizontal scaling. The project will use explicit health checks, CloudWatch alarms and a documented manual replacement/recovery procedure. Daily shutdown is a stop operation, never a destroy operation.
