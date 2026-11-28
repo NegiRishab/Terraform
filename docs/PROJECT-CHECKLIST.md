@@ -37,7 +37,7 @@ Build a cost-conscious, multi-AZ AWS environment for the existing DevSync Docker
 
 ## Phase 1 — Terraform foundation
 
-- [ ] Review repository and current files.
+- [x] Review repository and current files.
 - [ ] Establish Terraform directory structure.
 - [ ] Define naming, tagging, and variable conventions.
 - [ ] Plan least-privilege IAM permissions for Terraform/CodeBuild, EC2, Lambda, and SSM.
