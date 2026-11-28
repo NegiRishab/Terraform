@@ -45,9 +45,11 @@ Work in order. Complete and verify one layer before moving to the next.
 - [ ] Verify application-SG-only access to TCP 27017 and 6379.
 - [ ] Verify application-to-RDS connectivity on TCP 5432.
 
-## Phase 4 — Application compute and deployment
+## Phase 4 — Persistent application compute and deployment
 
-- [ ] Resolve the application EC2 stop/start versus ASG lifecycle conflict.
+- [x] Choose standalone application EC2 instances; do not use an ASG.
+- [ ] Define the number and instance type of application EC2 instances.
+- [ ] Create persistent application EC2 instances in private subnets with attached EBS.
 - [ ] Create application EC2 IAM role with SSM and read-only access to the application config S3 object.
 - [ ] Install Docker/Compose and SSM Agent as required.
 - [ ] Deploy the exact existing images using `deployment/application/compose.app.yaml`.
@@ -55,6 +57,7 @@ Work in order. Complete and verify one layer before moving to the next.
 - [ ] Protect local `.env` permissions; never log its contents.
 - [ ] Run migrations as a controlled one-shot operation before application rollout.
 - [ ] Verify backend, frontend, chat and application health.
+- [ ] Confirm daily lifecycle uses EC2 stop/start APIs and never terminates instances.
 
 ## Phase 5 — ALB and dynamic endpoint
 
@@ -79,6 +82,7 @@ Work in order. Complete and verify one layer before moving to the next.
 - [ ] Add status waits, retries, timeouts and failure handling.
 - [ ] Prevent concurrent Terraform runs and overlapping workflows.
 - [ ] Test startup and shutdown idempotency.
+- [ ] Verify app/database EC2 instances are stopped, not terminated, during shutdown.
 
 ## Phase 7 — Notifications and observability
 
@@ -91,6 +95,7 @@ Work in order. Complete and verify one layer before moving to the next.
 ## Phase 8 — Final verification and documentation
 
 - [ ] Verify database EBS data survives database EC2 stop/start.
+- [ ] Verify application EC2 identities and EBS volumes survive daily stop/start.
 - [ ] Verify RDS stop/start and seven-day auto-restart behavior.
 - [ ] Verify application environment refresh when ALB DNS changes.
 - [ ] Verify no public access to MongoDB, Redis, PostgreSQL or application EC2.
