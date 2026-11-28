@@ -11,7 +11,7 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Document deployment and rollback commands.
 
 ## Phase 1 — Terraform bootstrap
-- [ ] Choose unique S3 backend bucket name.
+- [x] Agree on candidate S3 backend bucket name: `devsync-staging-tfstate-2026-a7f3c9d2` (global availability to be checked before apply).
 - [ ] Bootstrap private S3 bucket with Block Public Access, encryption and versioning.
 - [ ] Configure remote state and native S3 lock file (version permitting).
 - [ ] Separate Terraform state, app config and runtime metadata prefixes/policies.
