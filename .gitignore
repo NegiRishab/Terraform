@@ -1,4 +1,4 @@
-# Terraform working files
+# Terraform working directory and state
 **/.terraform/*
 *.tfstate
 *.tfstate.*
@@ -10,19 +10,28 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Sensitive local variable files
+# Variable files: allow only safe examples
 *.tfvars
 *.tfvars.json
 !*.example.tfvars
 
-# Credentials and local environment files
+# Secrets and local environment files
 .env
 .env.*
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.secret
+secrets/
 
 # Local tooling
 .DS_Store
 .idea/
 .vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
