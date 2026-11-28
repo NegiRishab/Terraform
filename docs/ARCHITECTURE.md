@@ -110,15 +110,15 @@ S3 controls:
 ### Morning startup
 
 1. EventBridge starts the startup Step Functions workflow.
-2. CodeBuild applies the temporary application-edge resources, including the ALB and target group, using the designated Terraform state.
-3. Lambda starts persistent stopped resources as required: database EC2 and RDS.
-4. Wait for database EC2, EBS mount, MongoDB/Redis health and RDS availability.
+2. Lambda starts persistent stopped resources: database EC2 and RDS.
+3. Wait for database EC2, EBS mount, MongoDB/Redis health and RDS availability.
+4. CodeBuild applies the temporary application-edge resources, including the ALB and target group, using the designated Terraform state.
 5. Start or provision application compute according to the final compute lifecycle decision.
-6. Wait for ALB target health.
-7. Read the current ALB DNS name.
-8. Update the application environment object in S3.
-9. Use SSM to download the environment file with restrictive permissions and start/recreate Compose services.
-10. Verify application health and send the endpoint notification through SES.
+6. Read the newly created ALB DNS name and update the application environment object in S3.
+7. Use SSM to download the refreshed environment file with restrictive permissions.
+8. Run the migration container as a controlled one-shot operation, then start/recreate application Compose services.
+9. Wait for ALB target health and verify application health.
+10. Send the endpoint notification through SES only after the application is healthy.
 
 ### Evening shutdown
 
