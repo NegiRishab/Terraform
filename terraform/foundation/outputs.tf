@@ -57,8 +57,3 @@ output "app_instance_availability_zones" {
   description = "Availability Zones containing the application EC2 instances."
   value       = [for instance in module.app : instance.availability_zone]
 }
-
-output "app_data_volume_ids" {
-  description = "IDs of the persistent application EBS data volumes, ordered by AZ."
-  value       = [for volume in module.app_data : volume.volume_id]
-}
