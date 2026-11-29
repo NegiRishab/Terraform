@@ -38,6 +38,14 @@ resource "aws_lb_target_group" "app" {
   }
 }
 
+resource "aws_lb_target_group_attachment" "app" {
+  for_each = toset(var.target_instance_ids)
+
+  target_group_arn = aws_lb_target_group.app.arn
+  target_id        = each.value
+  port             = var.target_port
+}
+
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.this.arn
   port              = 80
