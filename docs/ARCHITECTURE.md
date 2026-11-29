@@ -100,8 +100,8 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 
 ### Evening
 
-1. Deregister/drain the application EC2 target from the ALB and wait for in-flight requests to finish.
-2. Stop application Compose services cleanly.
+1. Deregister/drain both application EC2 targets from the ALB and wait for in-flight requests to finish.
+2. Stop application Compose services cleanly on both instances.
 3. Stop both application EC2 instances. Keep the same instance IDs and their attached persistent EBS volumes.
 4. Delete temporary ALB resources using the dedicated temporary Terraform state.
 5. Stop database EC2 and RDS; retain their EBS/storage.
