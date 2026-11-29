@@ -46,5 +46,9 @@ fi
 mount "${MOUNT_PATH}" 2>/dev/null || mount -a
 mountpoint -q "${MOUNT_PATH}"
 
+# The official MongoDB 7 container runs mongod as UID/GID 999.
+# Set ownership on the mounted filesystem root so mongod can write data.
+chown 999:999 "${MOUNT_PATH}"
+
 echo "MongoDB data volume mounted:"
 findmnt "${MOUNT_PATH}"
