@@ -20,9 +20,9 @@ module "security_groups" {
 module "iam" {
   source = "../modules/iam"
 
-  name_prefix           = var.name_prefix
-  app_config_bucket_name = var.app_config_bucket_name
-  app_config_prefix      = var.app_config_prefix
+  name_prefix            = var.name_prefix
+  app_config_bucket_name  = var.app_config_bucket_name
+  app_config_prefix       = var.app_config_prefix
 }
 
 # One persistent application EC2 instance in each private subnet/AZ.
