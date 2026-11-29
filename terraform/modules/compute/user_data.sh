@@ -1,14 +1,41 @@
 #!/bin/bash
 set -euo pipefail
 
-# Bootstrap only the host runtime. Application configuration and secrets
-# are delivered later through SSM from the private S3 configuration object.
-dnf install -y docker
-systemctl enable docker
-systemctl start docker
+# Install and update the host tools required to run the existing Compose app.
+dnf update -y
+dnf install -y docker curl
+
+# Start Docker at boot and allow the default Amazon Linux user to use it
+# without sudo (new sessions pick up the updated group membership).
+systemctl enable --now docker
+usermod -aG docker ec2-user
+
+# Amazon Linux 2023 does not include the Docker Compose v2 plugin with Docker.
+# Install the official Compose plugin for the instance CPU architecture.
+install -d -m 0755 /usr/local/lib/docker/cli-plugins
+case "$(uname -m)" in
+  x86_64)
+    COMPOSE_ARCH="x86_64"
+    ;;
+  aarch64)
+    COMPOSE_ARCH="aarch64"
+    ;;
+  *)
+    echo "Unsupported CPU architecture: $(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
+curl --fail --silent --show-error --location \
+  "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${COMPOSE_ARCH}" \
+  --output /usr/local/lib/docker/cli-plugins/docker-compose
+chmod 0755 /usr/local/lib/docker/cli-plugins/docker-compose
+
+# Verify Docker Engine and the Compose plugin during first boot.
+docker --version
+docker compose version
 
 # Amazon Linux 2023 includes the SSM Agent; ensure it starts on boot.
-systemctl enable amazon-ssm-agent
-systemctl start amazon-ssm-agent
+systemctl enable --now amazon-ssm-agent
 
 install -d -m 0750 -o root -g root /opt/devsync
