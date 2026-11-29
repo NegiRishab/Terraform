@@ -14,7 +14,7 @@ output "alb_zone_id" {
 }
 
 output "target_group_arn" {
-  description = "Target group ARN to attach to the application Auto Scaling Group."
+  description = "Target group ARN for registering both persistent application EC2 instances."
   value       = aws_lb_target_group.app.arn
 }
 
