@@ -41,12 +41,12 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Verify app-to-RDS connectivity.
 
 ## Phase 4 — Persistent application EC2 and EBS
-- [x] Choose a single persistent EC2 instance instead of an ASG.
-- [x] Replace the compute module ASG with one `aws_instance` resource.
+- [x] Choose two persistent EC2 instances, one per AZ, instead of an ASG.
+- [x] Replace the compute module ASG with one `aws_instance` per AZ (two total).
 - [x] Protect the instance from accidental Terraform destruction.
-- [x] Define one persistent application EBS data volume in the instance AZ.
+- [x] Define one persistent application EBS data volume per instance, each in the same AZ.
 - [ ] Select instance type and approved AMI ID.
-- [ ] Attach the persistent EBS data volume to the application EC2 instance.
+- [ ] Attach each persistent EBS data volume to its AZ-local application EC2 instance once; retain attachments through stop/start.
 - [ ] Configure instance profile for SSM and application-config S3 read.
 - [ ] Define safe filesystem format-once and mount-by-UUID behavior.
 - [ ] Deploy exact existing Docker images; no source/image changes.
@@ -55,8 +55,8 @@ Complete one layer at a time and verify it before moving on.
 
 ## Phase 5 — ALB and dynamic endpoint
 - [ ] Create ALB across both public subnets.
-- [ ] Create target group for the single app EC2 instance on port 8080.
-- [ ] Register the existing EC2 instance using `aws_lb_target_group_attachment`.
+- [ ] Create target group for both app EC2 instances on port 8080.
+- [ ] Register both existing EC2 instances using `aws_lb_target_group_attachment`.
 - [ ] Configure listener and health checks.
 - [ ] Capture ALB DNS and update application S3 environment object.
 - [ ] Deliver updated env using SSM before Compose startup.
@@ -74,7 +74,7 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Separate persistent and temporary Terraform state/configuration.
 - [ ] Add retries, timeouts, idempotency and failure recovery.
 - [ ] Prevent overlapping workflows and Terraform runs.
-- [ ] Verify application EC2 instance ID and EBS attachment remain unchanged across daily cycles.
+- [ ] Verify both application EC2 instance IDs and EBS attachments remain unchanged across daily cycles.
 
 ## Phase 7 — Observability and notifications
 - [ ] SES sender identity and delivery permissions.
