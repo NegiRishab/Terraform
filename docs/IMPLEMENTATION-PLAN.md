@@ -32,25 +32,27 @@ Complete one layer at a time and verify it before moving on.
 ## Phase 3 — Persistent data tier
 - [ ] Single-AZ RDS PostgreSQL.
 - [ ] Persistent database EC2 with stable private IPv4.
-- [ ] Dedicated same-AZ EBS volume for MongoDB.
-- [ ] First-boot-only filesystem creation and UUID mount.
-- [ ] Ensure EBS mount before Docker startup.
+- [ ] Encrypted database EC2 root EBS volume for OS and container runtime.
+- [ ] Exactly one additional encrypted EBS data volume attached to database EC2 for MongoDB only.
+- [ ] No separate Redis EBS volume; Redis remains disposable.
+- [ ] First-boot-only filesystem creation and UUID mount at `/data/mongodb`.
+- [ ] Ensure MongoDB EBS mount before Docker/MongoDB startup.
 - [ ] Install Docker/Compose and deploy MongoDB/Redis.
 - [ ] Create protected local database `.env`.
 - [ ] Verify MongoDB persistence, Redis auth and SG restrictions.
 - [ ] Verify app-to-RDS connectivity.
 
-## Phase 4 — Persistent application EC2 and EBS
+## Phase 4 — Persistent application EC2
 - [x] Choose two persistent EC2 instances, one per AZ, instead of an ASG.
 - [x] Replace the compute module ASG with one `aws_instance` per AZ (two total).
 - [x] Protect both instances from accidental Terraform destruction.
-- [x] Define one persistent application EBS data volume per instance, each in the same AZ.
+- [x] Use the EC2 encrypted root EBS volume for OS and container runtime; do not attach extra app data EBS volumes.
 - [ ] Select instance type and approved AMI ID.
-- [ ] Verify Terraform's one-time EBS attachment to each AZ-local application EC2 instance; retain attachments through stop/start.
 - [ ] Configure instance profile for SSM and application-config S3 read.
-- [ ] Define safe filesystem format-once and mount-by-UUID behavior.
+- [x] Add Docker, Docker Compose and Docker group setup to application EC2 user data.
+- [ ] Verify Docker/Compose installation on a launched instance.
 - [ ] Deploy exact existing Docker images; no source/image changes.
-- [ ] Verify application data survives EC2 stop/start.
+- [ ] Verify application works after EC2 stop/start.
 - [ ] Verify no public IP or SSH access.
 
 ## Phase 5 — ALB and dynamic endpoint
@@ -74,7 +76,7 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Separate persistent and temporary Terraform state/configuration.
 - [ ] Add retries, timeouts, idempotency and failure recovery.
 - [ ] Prevent overlapping workflows and Terraform runs.
-- [ ] Verify both application EC2 instance IDs and EBS attachments remain unchanged across daily cycles.
+- [ ] Verify both application EC2 instance IDs remain unchanged across daily cycles.
 
 ## Phase 7 — Observability and notifications
 - [ ] SES sender identity and delivery permissions.
@@ -83,9 +85,9 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Alert on EC2 start/stop, SSM, EBS, ALB, RDS and workflow failures.
 
 ## Phase 8 — Final verification
-- [ ] Verify app EBS data survives EC2 stop/start.
+- [ ] Verify application root EBS volumes remain attached through EC2 stop/start.
 - [ ] Verify both application EC2 instance IDs remain the same after each daily cycle.
-- [ ] Verify database EBS survives DB EC2 stop/start.
+- [ ] Verify MongoDB data EBS survives database EC2 stop/start.
 - [ ] Verify RDS stop/start and seven-day auto-restart.
 - [ ] Verify dynamic ALB DNS refresh.
 - [ ] Verify no public access to app or databases.
