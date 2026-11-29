@@ -9,7 +9,7 @@ variable "ami_id" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for application instances."
+  description = "EC2 instance type for the application instance."
   type        = string
 }
 
@@ -23,50 +23,9 @@ variable "app_security_group_id" {
   type        = string
 }
 
-variable "private_subnet_ids" {
-  description = "Private subnet IDs across the application Availability Zones."
-  type        = list(string)
-
-  validation {
-    condition     = length(var.private_subnet_ids) >= 2
-    error_message = "The application ASG must span at least two private subnets."
-  }
-}
-
-variable "min_size" {
-  description = "Minimum number of application instances. Use zero for the overnight stopped state."
-  type        = number
-
-  validation {
-    condition     = var.min_size >= 0 && floor(var.min_size) == var.min_size
-    error_message = "min_size must be a non-negative whole number."
-  }
-}
-
-variable "max_size" {
-  description = "Maximum number of application instances."
-  type        = number
-
-  validation {
-    condition     = var.max_size >= 1 && floor(var.max_size) == var.max_size && var.max_size >= var.min_size
-    error_message = "max_size must be a positive whole number and greater than or equal to min_size."
-  }
-}
-
-variable "desired_capacity" {
-  description = "Initial desired number of application instances. Lifecycle automation will manage daily capacity."
-  type        = number
-
-  validation {
-    condition     = var.desired_capacity >= 0 && floor(var.desired_capacity) == var.desired_capacity && var.desired_capacity >= var.min_size && var.desired_capacity <= var.max_size
-    error_message = "desired_capacity must be a whole number between min_size and max_size."
-  }
-}
-
-variable "root_device_name" {
-  description = "Root block device name for the selected AMI."
+variable "private_subnet_id" {
+  description = "The single private subnet in which the persistent application EC2 instance runs."
   type        = string
-  default     = "/dev/xvda"
 }
 
 variable "root_volume_size" {
@@ -87,7 +46,7 @@ variable "root_volume_type" {
 }
 
 variable "tags" {
-  description = "Additional tags propagated to launched application instances."
+  description = "Additional tags applied to the application EC2 instance and root volume."
   type        = map(string)
   default     = {}
 }
