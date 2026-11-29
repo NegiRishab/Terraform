@@ -22,7 +22,7 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 - Load balancing: temporary ALB distributes traffic to both application EC2 instances on port 8080.
 - Data: RDS PostgreSQL plus MongoDB and Redis on a dedicated database EC2.
 - MongoDB data: dedicated EBS volume mounted at `/data/mongodb`.
-- Application configuration: private S3 object delivered onto application EC2 through SSM.
+- Application configuration: private S3 object delivered to both application EC2 instances through SSM.
 - Database configuration: local protected environment file on the persistent database EC2.
 - Infrastructure: Terraform.
 - Orchestration: EventBridge, Step Functions, CodeBuild and Lambda.
@@ -40,10 +40,10 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 │   └── database/               # MongoDB + Redis Compose configuration
 └── terraform/
     ├── bootstrap/              # S3 backend bootstrap (separate state)
-    ├── foundation/             # Persistent network and shared AWS foundation
+    ├── foundation/             # Persistent network, security groups, two app EC2 instances and attached EBS volumes
     ├── modules/                # Reusable networking, security, compute, storage and ALB modules
     └── environments/
-        ├── staging/            # Persistent STAGING application/data resources
+        ├── staging/            # Persistent STAGING database/data-tier resources
         └── staging-temporary/  # Daily ALB resources (planned, separate state)
 ```
 
@@ -52,8 +52,8 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 | Stack | State key | Lifecycle |
 |---|---|---|
 | Bootstrap | `bootstrap/terraform.tfstate` | Persistent |
-| Foundation | `foundation/terraform.tfstate` | Persistent |
-| STAGING | `staging/terraform.tfstate` | Persistent two-instance application compute and data resources |
+| Foundation | `foundation/terraform.tfstate` | Persistent network, security groups, two app EC2 instances and their EBS volumes |
+| STAGING | `staging/terraform.tfstate` | Persistent database EC2 and RDS data resources |
 | STAGING temporary | `staging-temporary/terraform.tfstate` | Created and removed by the daily workflow |
 
 All non-bootstrap stacks use the already bootstrapped private S3 backend and native S3 lock files.
