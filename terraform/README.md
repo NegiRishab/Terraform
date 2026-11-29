@@ -6,7 +6,7 @@ Terraform code will be added in small, verified layers.
 
 - `bootstrap/`: creates the private S3 backend bucket before the main backend is initialized.
 - `modules/`: reusable networking, security, IAM, storage, database, compute and load-balancing modules.
-- `environments/staging/`: composes persistent STAGING resources, including one application EC2 instance and its EBS data volume.
+- `environments/staging/`: composes persistent STAGING resources, including two application EC2 instances, one per AZ, each with its own AZ-local EBS data volume.
 - `environments/staging-temporary/`: planned separate root for the temporary ALB and target registration.
 
 Persistent foundation/data resources and temporary daily ALB resources must use separate Terraform state boundaries. Never use a daily full destroy.
