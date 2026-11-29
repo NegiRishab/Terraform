@@ -1,15 +1,15 @@
 variable "name_prefix" {
-  description = "Prefix used to name the persistent application data volume."
+  description = "Prefix used to name the persistent data volume."
   type        = string
 }
 
 variable "availability_zone" {
-  description = "Availability Zone of the application EC2 instance and its EBS data volume."
+  description = "Availability Zone of the EC2 instance and its AZ-local EBS data volume."
   type        = string
 }
 
 variable "instance_id" {
-  description = "ID of the application EC2 instance that receives this AZ-local EBS volume."
+  description = "ID of the EC2 instance that receives this AZ-local EBS data volume."
   type        = string
 }
 
@@ -20,7 +20,7 @@ variable "device_name" {
 }
 
 variable "volume_size" {
-  description = "Persistent application data volume size in GiB."
+  description = "Persistent data volume size in GiB."
   type        = number
   default     = 30
 
@@ -31,7 +31,7 @@ variable "volume_size" {
 }
 
 variable "volume_type" {
-  description = "EBS volume type for persistent application data."
+  description = "EBS volume type for persistent data."
   type        = string
   default     = "gp3"
 
@@ -49,7 +49,7 @@ variable "kms_key_id" {
 }
 
 variable "tags" {
-  description = "Additional tags applied to the persistent volume."
+  description = "Additional tags applied to the persistent data volume."
   type        = map(string)
   default     = {}
 }
