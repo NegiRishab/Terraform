@@ -57,3 +57,23 @@ output "app_instance_availability_zones" {
   description = "Availability Zones containing the application EC2 instances."
   value       = [for instance in module.app : instance.availability_zone]
 }
+
+output "app_iam_role_arn" {
+  description = "ARN of the least-privilege application EC2 IAM role."
+  value       = module.iam.app_role_arn
+}
+
+output "app_instance_profile_name" {
+  description = "Instance profile shared by both application EC2 instances."
+  value       = module.iam.app_instance_profile_name
+}
+
+output "database_iam_role_arn" {
+  description = "ARN of the database EC2 IAM role."
+  value       = module.iam.database_role_arn
+}
+
+output "database_instance_profile_name" {
+  description = "Instance profile for the future persistent database EC2 instance."
+  value       = module.iam.database_instance_profile_name
+}
