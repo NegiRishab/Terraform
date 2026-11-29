@@ -12,12 +12,16 @@ Complete one layer at a time and verify it before moving on.
 
 ## Phase 1 — Terraform bootstrap
 - [x] Agree on candidate S3 backend bucket name: `devsync-staging-tfstate-2026-a7f3c9d2` (global availability to be checked before apply).
-- [ ] Bootstrap private S3 bucket with Block Public Access, encryption and versioning.
-- [ ] Configure remote state and native S3 lock file (version permitting).
-- [ ] Separate Terraform state, app config and runtime metadata prefixes/policies.
+- [x] Bootstrap private S3 bucket with Block Public Access, encryption and versioning.
+- [x] Configure remote state and native S3 lock file (`use_lockfile = true`).
+- [ ] Define and enforce separate Terraform state, app config and runtime metadata prefixes/policies.
 
 ## Phase 2 — Persistent network
-- [ ] VPC and CIDR plan.
+- [x] Draft VPC CIDR plan (`10.20.0.0/16`) and two-AZ subnet layout in Terraform.
+- [x] Add reusable networking module and persistent foundation root with S3 remote backend.
+- [ ] Run formatting, initialization, validation and inspect the first Terraform plan.
+- [ ] Apply the reviewed network foundation and verify AWS resources.
+- [ ] VPC and CIDR plan (confirm no overlap with existing VPCs before apply).
 - [ ] Two public and two private subnets across two AZs.
 - [ ] IGW, public routes, NAT and private routes.
 - [ ] VPC endpoints where justified.
