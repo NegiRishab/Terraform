@@ -5,7 +5,7 @@ resource "aws_instance" "database" {
   vpc_security_group_ids      = [var.database_security_group_id]
   iam_instance_profile        = var.instance_profile_name
   user_data                   = file("${path.module}/user_data.sh")
-  user_data_replace_on_change = true
+  user_data_replace_on_change = false
 
   associate_public_ip_address = false
   ebs_optimized               = true
