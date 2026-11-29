@@ -7,7 +7,7 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 - Preserve the existing application code and exact, already-working Docker images.
 - Change infrastructure and deployment configuration only; no application rebuilds or code changes.
 - Keep persistent data separate from temporary load-balancing resources.
-- Use one persistent application EC2 instance; daily lifecycle is stop/start, not Auto Scaling or termination.
+- Use two persistent application EC2 instances, one per AZ; daily lifecycle is stop/start, not Auto Scaling or termination.
 - Use Terraform for infrastructure provisioning and AWS services for scheduled orchestration.
 - Store Terraform state and the application environment file in separate private S3 prefixes.
 - Build and validate one component at a time.
@@ -16,10 +16,10 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 
 - AWS Region: `ap-southeast-2` (Sydney).
 - Environment: STAGING.
-- Application: existing Docker Compose services (backend, frontend, chat) on one private EC2 instance.
-- Application lifecycle: start the same EC2 instance each morning and stop it each evening.
-- Application data: one encrypted persistent EBS data volume in the same AZ, retained attached through stop/start.
-- Load balancing: temporary ALB forwards traffic to the single application EC2 instance on port 8080.
+- Application: existing Docker Compose services (backend, frontend, chat) on two private EC2 instances, one in each AZ.
+- Application lifecycle: start the same two EC2 instances each morning and stop them each evening.
+- Application data: one encrypted persistent EBS data volume per EC2 instance, each in the same AZ and retained attached through stop/start.
+- Load balancing: temporary ALB distributes traffic to both application EC2 instances on port 8080.
 - Data: RDS PostgreSQL plus MongoDB and Redis on a dedicated database EC2.
 - MongoDB data: dedicated EBS volume mounted at `/data/mongodb`.
 - Application configuration: private S3 object delivered onto application EC2 through SSM.
@@ -53,7 +53,7 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 |---|---|---|
 | Bootstrap | `bootstrap/terraform.tfstate` | Persistent |
 | Foundation | `foundation/terraform.tfstate` | Persistent |
-| STAGING | `staging/terraform.tfstate` | Persistent EC2 and data resources |
+| STAGING | `staging/terraform.tfstate` | Persistent two-instance application compute and data resources |
 | STAGING temporary | `staging-temporary/terraform.tfstate` | Created and removed by the daily workflow |
 
 All non-bootstrap stacks use the already bootstrapped private S3 backend and native S3 lock files.
