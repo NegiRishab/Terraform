@@ -40,3 +40,14 @@ variable "health_check_matcher" {
   type        = string
   default     = "200-399"
 }
+
+
+variable "target_instance_ids" {
+  description = "The two persistent application EC2 instance IDs, one per Availability Zone."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.target_instance_ids) == 2 && length(distinct(var.target_instance_ids)) == 2
+    error_message = "Exactly two distinct application EC2 instance IDs must be supplied."
+  }
+}
