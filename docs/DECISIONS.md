@@ -9,13 +9,14 @@
 | Application compute | Two persistent private EC2 instances, one per AZ; no ASG |
 | Daily app lifecycle | Start both same EC2 instances in the morning; stop both in the evening |
 | App instance lifecycle | Preserve both EC2 instance IDs; do not terminate/recreate daily |
-| App persistent storage | One encrypted EBS data volume per EC2 instance, each in its own AZ; keep attached during stop/start |
+| App storage | Only the encrypted root EBS volume per app EC2; no additional app data volume |
+| App root volume | Holds OS, Docker and Compose; remains attached on stop/start; deleted only on EC2 termination |
 | App deployment | Docker Compose with existing images |
 | ALB | Temporary ALB in public subnets; target group registers both app EC2 instances on port 8080 |
-| Data services | MongoDB 7 and Redis 7 on a separate database EC2 |
-| Database EC2 lifecycle | Stop/start; retain instance and attached EBS volumes |
+| Data services | MongoDB 7 and Redis 7 on a separate database EC2 in one AZ |
+| Database EC2 storage | Encrypted root EBS for OS/runtime plus exactly one additional encrypted EBS volume dedicated to MongoDB |
 | MongoDB persistence | Dedicated EBS filesystem mounted at `/data/mongodb` |
-| Redis persistence | Disabled; cache/Pub/Sub is disposable |
+| Redis persistence | Disabled; cache/Pub/Sub is disposable and needs no separate EBS volume |
 | PostgreSQL | Amazon RDS, initial Single-AZ; stop/start, do not delete |
 | App configuration | Private S3 object, refreshed when ALB DNS changes; delivered by SSM |
 | Database configuration | Local protected `.env` on persistent database EC2 |
@@ -43,19 +44,20 @@
 1. Deregister both instances from the ALB target group and wait for connection draining.
 2. Stop Compose services cleanly on both instances through SSM.
 3. Stop both same EC2 instances.
-4. Keep both instances and their respective attached persistent EBS data volumes. Do not terminate them.
+4. Keep both instances and their root EBS volumes. Do not terminate them.
 
-**Why this is simpler:** EC2 stop/start preserves both instance IDs and their attached EBS volumes. We do not need an ASG, lifecycle hooks, SQS notifications, or Lambda-driven EBS detach/reattach workflows for the application tier. Targets are unavailable while their instances are stopped; startup orchestration must wait for both targets to become healthy before announcing availability.
+**Why this is simpler:** EC2 stop/start preserves both instance IDs and their attached root EBS volumes. We do not need an ASG, lifecycle hooks, SQS notifications, or Lambda-driven EBS detach/reattach workflows for the application tier. Targets are unavailable while their instances are stopped; startup orchestration must wait for both targets to become healthy before announcing availability.
 
 ## Other implementation decisions still pending
 
 - Exact application instance type and approved AMI ID.
-- Application persistent EBS volume size, filesystem and mount path.
+- Database EC2 instance type and approved AMI ID.
+- MongoDB data EBS volume size, filesystem and mount behavior.
 - Whether the temporary ALB is created/destroyed daily or retained to reduce startup delay/cost.
 - NAT Gateway overnight lifecycle and cost.
 - RDS stop/start orchestration, including its seven-day automatic restart behavior.
 - First-boot-only filesystem creation and safe UUID-based mounts for MongoDB EBS.
-- Recovery behavior if either application EC2 instance or its EBS volume becomes unhealthy.
+- Recovery behavior if either application EC2 instance or its root volume becomes unhealthy.
 
 ## Change control
 
