@@ -1,16 +1,11 @@
 variable "name_prefix" {
-  description = "Prefix used to name persistent application data volumes."
+  description = "Prefix used to name the persistent application data volume."
   type        = string
 }
 
-variable "availability_zones" {
-  description = "Availability Zones that each receive one persistent application data volume."
-  type        = list(string)
-
-  validation {
-    condition     = length(var.availability_zones) >= 2 && length(distinct(var.availability_zones)) == length(var.availability_zones)
-    error_message = "Provide at least two distinct Availability Zones."
-  }
+variable "availability_zone" {
+  description = "Availability Zone of the single persistent application EC2 instance."
+  type        = string
 }
 
 variable "volume_size" {
@@ -43,7 +38,7 @@ variable "kms_key_id" {
 }
 
 variable "tags" {
-  description = "Additional tags applied to each persistent volume."
+  description = "Additional tags applied to the persistent volume."
   type        = map(string)
   default     = {}
 }
