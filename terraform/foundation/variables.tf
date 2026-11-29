@@ -55,7 +55,6 @@ variable "app_instance_type" {
   type        = string
 }
 
-
 variable "app_config_bucket_name" {
   description = "Private S3 bucket holding the app-config prefix separately from Terraform state."
   type        = string
