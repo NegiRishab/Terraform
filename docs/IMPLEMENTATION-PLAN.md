@@ -40,23 +40,23 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Verify MongoDB persistence, Redis auth and SG restrictions.
 - [ ] Verify app-to-RDS connectivity.
 
-## Phase 4 — Application ASG and persistent EBS
-- [ ] Decide ASG min/desired/max capacity and EC2 instance type.
-- [ ] Decide persistent application EBS volume size, mount path and encryption.
-- [ ] Create one persistent app data EBS volume per AZ.
-- [ ] Create launch template and ASG in private subnets.
+## Phase 4 — Persistent application EC2 and EBS
+- [x] Choose a single persistent EC2 instance instead of an ASG.
+- [x] Replace the compute module ASG with one `aws_instance` resource.
+- [x] Protect the instance from accidental Terraform destruction.
+- [x] Define one persistent application EBS data volume in the instance AZ.
+- [ ] Select instance type and approved AMI ID.
+- [ ] Attach the persistent EBS data volume to the application EC2 instance.
 - [ ] Configure instance profile for SSM and application-config S3 read.
-- [ ] Configure launch lifecycle hook and Lambda to attach the matching AZ volume.
-- [ ] Mount volume safely before Docker Compose starts.
-- [ ] Configure termination lifecycle hook and Lambda to drain/stop, unmount and detach volume.
-- [ ] Ensure ASG scale-in to zero does not delete persistent EBS volumes.
+- [ ] Define safe filesystem format-once and mount-by-UUID behavior.
 - [ ] Deploy exact existing Docker images; no source/image changes.
-- [ ] Verify fresh EC2 can reattach and use preserved volume after daily termination.
+- [ ] Verify application data survives EC2 stop/start.
+- [ ] Verify no public IP or SSH access.
 
 ## Phase 5 — ALB and dynamic endpoint
 - [ ] Create ALB across both public subnets.
-- [ ] Create target group for app instances on TCP 8080.
-- [ ] Register ASG as target group attachment.
+- [ ] Create target group for the single app EC2 instance on port 8080.
+- [ ] Register the existing EC2 instance using `aws_lb_target_group_attachment`.
 - [ ] Configure listener and health checks.
 - [ ] Capture ALB DNS and update application S3 environment object.
 - [ ] Deliver updated env using SSM before Compose startup.
@@ -64,25 +64,27 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Verify endpoint refresh after ALB recreation.
 
 ## Phase 6 — Lifecycle automation
-- [ ] Lambda for ASG desired-capacity changes, lifecycle hooks and EBS attach/detach.
+- [ ] Lambda/Step Functions workflow to start the existing application EC2 instance.
+- [ ] Wait for EC2 status checks and SSM readiness before deployment.
+- [ ] Stop application services cleanly and stop the same EC2 instance each evening.
 - [ ] Lambda for database EC2/RDS start/stop.
 - [ ] Step Functions morning startup and evening shutdown workflows.
 - [ ] EventBridge schedules and manual triggers.
-- [ ] CodeBuild Terraform plan/apply/destroy projects.
+- [ ] CodeBuild Terraform plan/apply/destroy projects for approved infrastructure and temporary ALB state.
 - [ ] Separate persistent and temporary Terraform state/configuration.
 - [ ] Add retries, timeouts, idempotency and failure recovery.
 - [ ] Prevent overlapping workflows and Terraform runs.
-- [ ] Verify daily scale-in/out and volume preservation.
+- [ ] Verify application EC2 instance ID and EBS attachment remain unchanged across daily cycles.
 
 ## Phase 7 — Observability and notifications
 - [ ] SES sender identity and delivery permissions.
-- [ ] Send endpoint only after healthy targets.
+- [ ] Send endpoint only after the ALB target is healthy.
 - [ ] CloudWatch logs, metrics, retention and alarms.
-- [ ] Alert on failed lifecycle hooks, EBS attach/detach, ASG, RDS and workflow failures.
+- [ ] Alert on EC2 start/stop, SSM, EBS, ALB, RDS and workflow failures.
 
 ## Phase 8 — Final verification
-- [ ] Verify app EBS data survives ASG termination and replacement.
-- [ ] Verify volume AZ mapping and no cross-AZ attachment attempts.
+- [ ] Verify app EBS data survives EC2 stop/start.
+- [ ] Verify application EC2 instance ID remains the same after each daily cycle.
 - [ ] Verify database EBS survives DB EC2 stop/start.
 - [ ] Verify RDS stop/start and seven-day auto-restart.
 - [ ] Verify dynamic ALB DNS refresh.
