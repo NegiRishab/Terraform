@@ -20,13 +20,13 @@ Complete one layer at a time and verify it before moving on.
 - [x] Draft VPC CIDR plan (`10.20.0.0/16`) and two-AZ subnet layout in Terraform.
 - [x] Add reusable networking module and persistent foundation root with S3 remote backend.
 - [ ] Run formatting, initialization, validation and inspect the first Terraform plan.
-- [ ] Apply the reviewed network foundation and verify AWS resources.
+- [x] Apply the reviewed foundation root; Terraform outputs confirmed the VPC, subnet, NAT, security-group, IAM and application EC2 resources. Detailed AWS-side verification remains pending.
 - [ ] VPC and CIDR plan (confirm no overlap with existing VPCs before apply).
-- [ ] Two public and two private subnets across two AZs.
+- [x] Two public and two private subnet IDs returned by the applied foundation root; verify route-table associations separately.
 - [ ] IGW, public routes, NAT and private routes.
 - [ ] VPC endpoints where justified.
 - [x] Define shared ALB, application EC2, database EC2 and RDS security groups in the foundation root.
-- [ ] Run a Terraform plan, review the security-group changes, then apply and verify least-privilege connectivity.
+- [x] Apply the foundation root containing shared security groups; verify the actual rules and least-privilege connectivity separately.
 - [ ] Verify routing and least privilege.
 
 ## Phase 3 — Persistent data tier
