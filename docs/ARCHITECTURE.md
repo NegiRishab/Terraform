@@ -12,11 +12,11 @@ GitHub -> Terraform -> S3 remote state
 AWS VPC (2 AZs)
   Public subnets: temporary ALB, NAT
   Private subnets:
-    One persistent application EC2 instance (one selected AZ)
-      Morning: start the same EC2 instance
-      Evening: stop the same EC2 instance
-      Persistent application EBS data volume remains attached
-      No ASG, no horizontal scaling, no daily termination
+    Two persistent application EC2 instances (one per AZ)
+      Morning: start both same EC2 instances
+      Evening: stop both same EC2 instances
+      Each instance keeps its own AZ-local EBS data volume attached
+      No ASG, no daily termination or replacement
     Persistent database EC2
       MongoDB 7 -> dedicated EBS data volume (/data/mongodb)
       Redis 7 -> disposable cache/PubSub
@@ -31,15 +31,15 @@ SES -> staging endpoint notification
 
 ## Application compute and storage
 
-The application runs on **one persistent EC2 instance** in one private subnet and one Availability Zone. There is no Auto Scaling Group and no automatic horizontal scaling.
+The application runs on **two persistent EC2 instances**, one in each private subnet and Availability Zone. There is no Auto Scaling Group. Both instances run the existing application deployment and are registered as independent targets behind the ALB.
 
-- Morning startup: start the existing stopped EC2 instance. Keep its instance ID and attached EBS data volume.
+- Morning startup: start both existing stopped EC2 instances. Keep both instance IDs and their respective attached EBS data volumes.
 - Wait for EC2 status checks and SSM connectivity. Update the private S3 application environment object with the current ALB DNS, deliver it through SSM, and start the existing Compose services.
 - Register the existing EC2 instance in the temporary ALB target group and wait for its health check to pass before notifying users.
-- Evening shutdown: drain/deregister the ALB target, stop Compose services cleanly, then stop the same EC2 instance.
+- Evening shutdown: drain/deregister both ALB targets, stop Compose services cleanly on both instances, then stop both same EC2 instances.
 - Do not terminate or recreate the application EC2 instance in the daily workflow.
 - The instance root volume is encrypted but disposable if an intentional replacement is performed. Persistent application data belongs on the separately managed encrypted EBS data volume.
-- The application EBS data volume is in the same AZ as the EC2 instance and remains attached through normal stop/start cycles. No daily EBS detach/reattach lifecycle automation is needed.
+- Each application EBS data volume is in the same AZ as its EC2 instance and remains attached through normal stop/start cycles. No daily EBS detach/reattach lifecycle automation is needed.
 - Configure an instance profile for SSM and least-privilege S3 config reads. No public IP or public SSH.
 
 The existing application images remain unchanged:
@@ -70,7 +70,7 @@ PostgreSQL remains on Amazon RDS, initially Single-AZ. It is stopped/started dai
 
 - One VPC across two AZs, two public and two private subnets.
 - ALB spans both public subnets; the application EC2 instance, database EC2 and RDS remain private.
-- ALB target group registers the single application EC2 instance and forwards to TCP 8080.
+- ALB target group registers both application EC2 instances and forwards to TCP 8080. Traffic is sent only to healthy targets.
 - ALB security group reaches the app SG on TCP 8080.
 - App SG reaches database EC2 on TCP 27017/6379 and RDS on TCP 5432.
 - SSM for administration; no public SSH or public database ingress.
@@ -91,7 +91,7 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 1. EventBridge triggers the startup Step Functions workflow.
 2. Start database EC2 and RDS; wait for readiness, EBS mount and MongoDB/Redis health.
 3. Create the temporary ALB/target group resources using their dedicated Terraform state.
-4. Start the existing application EC2 instance; do not create a replacement.
+4. Start both existing application EC2 instances; do not create replacements.
 5. Wait for EC2 status checks and SSM online status.
 6. Update the application environment in S3 with current ALB DNS.
 7. SSM delivers the environment file; run migration as a controlled one-shot operation, then start Compose.
@@ -102,7 +102,7 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 
 1. Deregister/drain the application EC2 target from the ALB and wait for in-flight requests to finish.
 2. Stop application Compose services cleanly.
-3. Stop the application EC2 instance. Keep the same instance and attached persistent EBS volume.
+3. Stop both application EC2 instances. Keep the same instance IDs and their attached persistent EBS volumes.
 4. Delete temporary ALB resources using the dedicated temporary Terraform state.
 5. Stop database EC2 and RDS; retain their EBS/storage.
 6. Retain VPC, subnets, security groups, IAM, S3, automation and persistent data resources.
@@ -119,4 +119,4 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 - CloudWatch monitors EC2, EBS, RDS, ALB and workflows.
 - SES sends the endpoint only after application health succeeds.
 
-**Critical:** Daily shutdown must stop, not terminate, the application EC2 instance. Keep the persistent data EBS volume attached and in the same AZ. Do not send traffic until the instance, SSM deployment and ALB target health checks all pass. Do not use daily full Terraform destroy.
+**Critical:** Daily shutdown must stop, not terminate, either application EC2 instance. Keep each persistent data EBS volume attached to its instance in the same AZ. Do not send traffic until both instances are ready and each registered ALB target passes health checks. Do not use daily full Terraform destroy.
