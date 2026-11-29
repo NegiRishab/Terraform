@@ -6,10 +6,13 @@ Terraform code will be added in small, verified layers.
 
 - `bootstrap/`: creates the private S3 backend bucket before the main backend is initialized.
 - `modules/`: reusable networking, security, IAM, storage, database, compute and load-balancing modules.
-- `environments/staging/`: composes the modules for the STAGING environment.
+- `environments/staging/`: composes persistent STAGING resources, including one application EC2 instance and its EBS data volume.
+- `environments/staging-temporary/`: planned separate root for the temporary ALB and target registration.
 
-Persistent foundation/data resources and temporary daily resources must use separate Terraform state boundaries. Never use a daily full destroy.
+Persistent foundation/data resources and temporary daily ALB resources must use separate Terraform state boundaries. Never use a daily full destroy.
+
+The application EC2 instance is persistent: start it in the morning and stop it in the evening. There is no ASG or daily termination. The temporary ALB target group registers the existing EC2 instance directly.
 
 See [the architecture](../docs/ARCHITECTURE.md), [decisions](../docs/DECISIONS.md) and [implementation plan](../docs/IMPLEMENTATION-PLAN.md) before implementing resources.
 
-Do not implement application compute until the stop/start versus Auto Scaling Group conflict in the decisions document is resolved.
+Do not apply Terraform until formatting, initialization, validation and a reviewed plan are complete.
