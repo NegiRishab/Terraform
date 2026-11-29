@@ -56,13 +56,13 @@ variable "app_instance_type" {
 }
 
 variable "app_config_bucket_name" {
-  description = "Private S3 bucket holding the app-config prefix separately from Terraform state."
+  description = "Existing private S3 bucket also used for Terraform state; application configuration is isolated under its own app-config/ prefix."
   type        = string
   default     = "devsync-staging-tfstate-2026-a7f3c9d2"
 }
 
 variable "app_config_prefix" {
-  description = "S3 key prefix readable by the application EC2 role."
+  description = "S3 key prefix readable by the application EC2 role; must not include Terraform state objects."
   type        = string
   default     = "app-config"
 }
