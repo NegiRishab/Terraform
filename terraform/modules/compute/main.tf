@@ -5,7 +5,7 @@ resource "aws_instance" "app" {
   vpc_security_group_ids      = [var.app_security_group_id]
   iam_instance_profile        = var.instance_profile_name
   user_data                   = file("${path.module}/user_data.sh")
-  user_data_replace_on_change = true
+  user_data_replace_on_change = false
 
   associate_public_ip_address = false
   ebs_optimized               = true
@@ -25,20 +25,18 @@ resource "aws_instance" "app" {
     delete_on_termination = true
   }
 
-  # Daily shutdown is a stop/start operation. A guest OS shutdown must not
-  # terminate this instance.
   instance_initiated_shutdown_behavior = "stop"
 
   tags = merge(var.tags, {
-    Name = "${var.name_prefix}-app"
-    Tier = "application"
+    Name      = "${var.name_prefix}-app"
+    Tier      = "application"
     Lifecycle = "persistent-stop-start"
   })
 
   volume_tags = merge(var.tags, {
     Name       = "${var.name_prefix}-app-root"
     Tier       = "application"
-    VolumeRole = "disposable-root"
+    VolumeRole = "persistent-root"
   })
 
   lifecycle {
