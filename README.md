@@ -30,16 +30,30 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 
 ```text
 .
-├── docs/                 # Architecture, decisions, implementation plan, runbooks
+├── docs/                       # Architecture, decisions, implementation plan, runbooks
 ├── deployment/
-│   ├── application/      # Existing application images and Compose configuration
-│   └── database/         # MongoDB + Redis Compose configuration
+│   ├── application/            # Existing application images and Compose configuration
+│   └── database/               # MongoDB + Redis Compose configuration
 └── terraform/
-    ├── bootstrap/        # Creates the S3 backend bucket before main init
-    ├── modules/          # Reusable AWS infrastructure modules
+    ├── bootstrap/              # S3 backend bootstrap (separate state)
+    ├── foundation/             # Persistent network and shared AWS foundation
+    ├── modules/
+    │   └── networking/         # Reusable VPC, subnet, routing and NAT module
     └── environments/
-        └── staging/      # STAGING root Terraform configuration
+        ├── staging/            # Persistent STAGING application/data resources (planned)
+        └── staging-temporary/  # Daily ALB resources (planned, separate state)
 ```
+
+## Terraform stacks
+
+| Stack | State key | Lifecycle |
+|---|---|---|
+| Bootstrap | `bootstrap/terraform.tfstate` | Persistent |
+| Foundation | `foundation/terraform.tfstate` | Persistent |
+| STAGING | `staging/terraform.tfstate` | Persistent resources and app/data compute |
+| STAGING temporary | `staging-temporary/terraform.tfstate` | Created and removed by the daily workflow |
+
+All non-bootstrap stacks use the already bootstrapped private S3 backend and native S3 lock files.
 
 ## Getting started
 
@@ -49,7 +63,7 @@ Read these documents in order:
 2. [Architecture decisions](docs/DECISIONS.md)
 3. [Implementation plan](docs/IMPLEMENTATION-PLAN.md)
 
-**Important:** The application EC2 lifecycle and Auto Scaling design must be reconciled before compute resources are implemented. See the architecture decisions document. No production infrastructure should be applied until the relevant Terraform plan has been reviewed.
+**Important:** Terraform code is not deployed merely because it exists in GitHub. Run `terraform fmt -check`, `terraform init`, `terraform validate` and review `terraform plan` locally before any apply. Do not apply infrastructure until the plan and cost impact have been reviewed.
 
 ## Security
 
