@@ -4,8 +4,19 @@ variable "name_prefix" {
 }
 
 variable "availability_zone" {
-  description = "Availability Zone of the single persistent application EC2 instance."
+  description = "Availability Zone of the application EC2 instance and its EBS data volume."
   type        = string
+}
+
+variable "instance_id" {
+  description = "ID of the application EC2 instance that receives this AZ-local EBS volume."
+  type        = string
+}
+
+variable "device_name" {
+  description = "EC2 block-device mapping name for the persistent EBS data volume."
+  type        = string
+  default     = "/dev/sdf"
 }
 
 variable "volume_size" {
