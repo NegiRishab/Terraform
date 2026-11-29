@@ -63,6 +63,13 @@ This file is the working status summary for the project. The architecture and de
 - Do not introduce EKS, Kubernetes, ASG replacement, or changes to the existing application images.
 - Use the same private S3 bucket for state and app config, separated by key prefixes. The app role may read only `app-config/*`; it must not read Terraform state keys.
 
+## Current deployment progress
+
+- [x] Foundation root applied by the user on 2026-11-29. Terraform outputs confirmed the VPC ID, two public and two private subnet IDs, NAT Gateway ID, two application EC2 instance IDs/private IPs, security-group IDs and IAM instance-profile outputs.
+- [ ] Complete detailed AWS-side verification of foundation routing, subnet associations, security-group rules and SSM readiness.
+- [ ] Persistent data-tier root is prepared in the repository but has not yet been planned or applied.
+- [ ] Temporary ALB root has not yet been planned or applied.
+
 ## Verified repository state (code inspection only; not AWS deployment)
 
 - [x] Repository and default branch confirmed: `NegiRishab/Terraform`, `main`.
@@ -167,4 +174,4 @@ The backend bootstrap is separate because Terraform cannot store its state in an
 
 ## Next task
 
-Run formatting, initialization and validation for all three Terraform roots, validate both Compose files, and fix any issues found. Then inspect each complete plan in dependency order: foundation, persistent data tier, and temporary ALB. The previous foundation plan used the literal value `yes` for both the AMI ID and instance type; replace those with real values from the local uncommitted tfvars file before planning. Do not apply until all plans and costs have been reviewed. No AWS resources from this new code have been provisioned yet.
+Finish reviewing the persistent data-tier root only. Run `terraform fmt -check -recursive`, `terraform init`, `terraform validate`, and `terraform plan` from `terraform/environments/staging/`. Review the database EC2, encrypted root EBS, one MongoDB EBS volume and attachment, RDS subnet group, and private Single-AZ RDS instance. Do not apply until the plan has been reviewed. After the data tier is applied, configure the MongoDB EBS mount and database Compose stack through SSM, then verify connectivity. The Foundation root has already been applied; do not re-apply it as part of this task.
