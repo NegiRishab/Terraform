@@ -29,7 +29,7 @@ output "alb_security_group_id" {
 }
 
 output "app_security_group_id" {
-  description = "Security group ID for private application EC2 instances."
+  description = "Security group ID shared by both private application EC2 instances."
   value       = module.security_groups.app_security_group_id
 }
 
@@ -41,4 +41,24 @@ output "database_security_group_id" {
 output "rds_security_group_id" {
   description = "Security group ID for private PostgreSQL RDS."
   value       = module.security_groups.rds_security_group_id
+}
+
+output "app_instance_ids" {
+  description = "IDs of the two persistent application EC2 instances, ordered by AZ."
+  value       = [for instance in module.app : instance.instance_id]
+}
+
+output "app_private_ips" {
+  description = "Private IPv4 addresses of the two application EC2 instances, ordered by AZ."
+  value       = [for instance in module.app : instance.private_ip]
+}
+
+output "app_instance_availability_zones" {
+  description = "Availability Zones containing the application EC2 instances."
+  value       = [for instance in module.app : instance.availability_zone]
+}
+
+output "app_data_volume_ids" {
+  description = "IDs of the persistent application EBS data volumes, ordered by AZ."
+  value       = [for volume in module.app_data : volume.volume_id]
 }
