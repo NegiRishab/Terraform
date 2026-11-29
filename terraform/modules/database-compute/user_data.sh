@@ -2,7 +2,7 @@
 set -euo pipefail
 
 dnf update -y
-dnf install -y docker curl
+dnf install -y docker curl xfsprogs
 systemctl enable --now docker
 usermod -aG docker ec2-user
 
@@ -23,5 +23,4 @@ docker --version
 docker compose version
 systemctl enable --now amazon-ssm-agent
 
-install -d -m 0750 -o root -g root /opt/devsync
 install -d -m 0750 -o root -g root /opt/devsync/database
