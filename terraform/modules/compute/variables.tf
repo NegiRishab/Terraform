@@ -48,8 +48,8 @@ variable "max_size" {
   type        = number
 
   validation {
-    condition     = var.max_size >= 1 && floor(var.max_size) == var.max_size
-    error_message = "max_size must be a positive whole number."
+    condition     = var.max_size >= 1 && floor(var.max_size) == var.max_size && var.max_size >= var.min_size
+    error_message = "max_size must be a positive whole number and greater than or equal to min_size."
   }
 }
 
@@ -58,8 +58,8 @@ variable "desired_capacity" {
   type        = number
 
   validation {
-    condition     = var.desired_capacity >= 0 && floor(var.desired_capacity) == var.desired_capacity
-    error_message = "desired_capacity must be a non-negative whole number."
+    condition     = var.desired_capacity >= 0 && floor(var.desired_capacity) == var.desired_capacity && var.desired_capacity >= var.min_size && var.desired_capacity <= var.max_size
+    error_message = "desired_capacity must be a whole number between min_size and max_size."
   }
 }
 
