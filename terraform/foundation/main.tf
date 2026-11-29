@@ -16,6 +16,15 @@ module "security_groups" {
   vpc_id      = module.networking.vpc_id
 }
 
+# Separate least-privilege roles for the application and database EC2 tiers.
+module "iam" {
+  source = "../modules/iam"
+
+  name_prefix           = var.name_prefix
+  app_config_bucket_name = var.app_config_bucket_name
+  app_config_prefix      = var.app_config_prefix
+}
+
 # One persistent application EC2 instance in each private subnet/AZ.
 # Each instance uses its encrypted root EBS volume; no additional app data
 # volume is needed. Daily lifecycle is stop/start, never termination.
@@ -26,7 +35,7 @@ module "app" {
   name_prefix           = "${var.name_prefix}-${count.index + 1}"
   ami_id                = var.app_ami_id
   instance_type         = var.app_instance_type
-  instance_profile_name = var.app_instance_profile_name
+  instance_profile_name = module.iam.app_instance_profile_name
   app_security_group_id = module.security_groups.app_security_group_id
   private_subnet_id     = module.networking.private_subnet_ids[count.index]
 
