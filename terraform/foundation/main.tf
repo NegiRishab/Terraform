@@ -23,9 +23,9 @@ module "app" {
   count  = length(module.networking.private_subnet_ids)
   source = "../modules/compute"
 
-  name_prefix          = "${var.name_prefix}-${count.index + 1}"
-  ami_id               = var.app_ami_id
-  instance_type        = var.app_instance_type
+  name_prefix           = "${var.name_prefix}-${count.index + 1}"
+  ami_id                = var.app_ami_id
+  instance_type         = var.app_instance_type
   instance_profile_name = var.app_instance_profile_name
   app_security_group_id = module.security_groups.app_security_group_id
   private_subnet_id     = module.networking.private_subnet_ids[count.index]
@@ -42,7 +42,7 @@ module "app_data" {
   count  = length(module.app)
   source = "../modules/storage"
 
-  name_prefix      = "${var.name_prefix}-${count.index + 1}"
+  name_prefix       = "${var.name_prefix}-${count.index + 1}"
   availability_zone = module.networking.availability_zones[count.index]
   volume_size       = var.app_data_volume_size
   instance_id       = module.app[count.index].instance_id
