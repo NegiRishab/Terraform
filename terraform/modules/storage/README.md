@@ -1,6 +1,6 @@
-# Persistent application EBS storage module
+# Persistent database EBS storage module
 
-Creates one encrypted, persistent EBS data volume in the same Availability Zone as the single STAGING application EC2 instance.
+Creates one encrypted, persistent EBS data volume in the same Availability Zone as the database EC2 instance. This volume is intended for MongoDB data only.
 
 ## Resources and defaults
 
@@ -8,20 +8,22 @@ Creates one encrypted, persistent EBS data volume in the same Availability Zone 
 - Default size: 30 GiB (configurable).
 - Default type: `gp3` (configurable).
 - Encryption is always enabled. By default, AWS uses the account's default EBS KMS key; an optional customer-managed KMS key can be supplied.
-- Volume is tagged with its role and Availability Zone.
 - Terraform lifecycle `prevent_destroy` protects the data volume from accidental destruction through a normal Terraform plan/apply.
+- One `aws_volume_attachment` attaches the volume to the database EC2 instance in the same Availability Zone.
 
 ## Inputs and outputs
 
-Inputs: `name_prefix`, `availability_zone`, optional `volume_size`, `volume_type`, `kms_key_id` and `tags`.
+Inputs: `name_prefix`, `availability_zone`, `instance_id`, optional `device_name`, `volume_size`, `volume_type`, `kms_key_id` and `tags`.
 
 Outputs: `volume_id`, `volume_arn` and `availability_zone`.
 
-The environment root should create an `aws_volume_attachment` connecting this volume to the application EC2 instance. Keep the instance and volume in the same Availability Zone.
+The database environment root supplies the database EC2 instance ID and owns the module call. The volume is dedicated to MongoDB and will be mounted at `/data/mongodb` by the database host configuration.
 
 ## Lifecycle ownership and safety
 
-The data volume remains attached while the EC2 instance is stopped and started each day. No daily detach/reattach or lifecycle-hook automation is required. The module creates the volume only; the environment root owns its attachment.
+The data volume remains attached while the database EC2 instance is stopped and started. No daily detach/reattach automation is required. The module creates and attaches the volume; the database environment root owns the EC2 instance.
+
+Format the filesystem only on first creation, then mount it by UUID. Never run filesystem creation on every boot. Ensure the mount is ready before MongoDB starts.
 
 The module uses `prevent_destroy` intentionally. Removing or replacing this volume requires an explicit, reviewed data-retention and backup/migration procedure; do not remove the lifecycle guard merely to make a destroy succeed.
 
