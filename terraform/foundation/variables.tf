@@ -17,7 +17,7 @@ variable "vpc_cidr" {
 }
 
 variable "availability_zones" {
-  description = "Two Availability Zones used by the foundation network."
+  description = "Two Availability Zones used by the foundation network and application instances."
   type        = list(string)
   default     = ["ap-southeast-2a", "ap-southeast-2b"]
 
@@ -43,4 +43,30 @@ variable "enable_single_nat_gateway" {
   description = "Create one NAT Gateway for private-subnet outbound internet. Lower cost, but a single-AZ dependency."
   type        = bool
   default     = true
+}
+
+variable "app_ami_id" {
+  description = "Approved Amazon Linux 2023 AMI ID for both application EC2 instances in ap-southeast-2."
+  type        = string
+}
+
+variable "app_instance_type" {
+  description = "EC2 instance type used by both application instances."
+  type        = string
+}
+
+variable "app_instance_profile_name" {
+  description = "Existing IAM instance profile with SSM and least-privilege application-config S3 permissions."
+  type        = string
+}
+
+variable "app_data_volume_size" {
+  description = "Size in GiB of each AZ-local persistent application EBS data volume."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.app_data_volume_size >= 1 && floor(var.app_data_volume_size) == var.app_data_volume_size
+    error_message = "app_data_volume_size must be a positive whole number of GiB."
+  }
 }
