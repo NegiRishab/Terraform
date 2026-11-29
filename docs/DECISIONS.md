@@ -35,15 +35,15 @@
 4. Update the private S3 app environment object with the current ALB DNS.
 5. Deliver the protected environment file and deployment files using SSM.
 6. Run migrations as a controlled one-shot operation, then start the existing Compose services.
-7. Register the EC2 instance in the ALB target group (or ensure the target attachment exists) and wait for it to become healthy.
+7. Ensure both EC2 instances are registered in the ALB target group and wait for both targets to become healthy.
 8. Notify users only after health checks pass.
 
 ### Evening stop
 
-1. Deregister the instance from the ALB target group and wait for connection draining.
-2. Stop Compose services cleanly through SSM.
-3. Stop the same EC2 instance.
-4. Keep the instance and its attached persistent EBS data volume. Do not terminate it.
+1. Deregister both instances from the ALB target group and wait for connection draining.
+2. Stop Compose services cleanly on both instances through SSM.
+3. Stop both same EC2 instances.
+4. Keep both instances and their respective attached persistent EBS data volumes. Do not terminate them.
 
 **Why this is simpler:** EC2 stop/start preserves both instance IDs and their attached EBS volumes. We do not need an ASG, lifecycle hooks, SQS notifications, or Lambda-driven EBS detach/reattach workflows for the application tier. Targets are unavailable while their instances are stopped; startup orchestration must wait for both targets to become healthy before announcing availability.
 
@@ -64,5 +64,5 @@
 - Never commit real credentials.
 - Never run a daily full Terraform destroy.
 - Keep persistent foundation/data and temporary ALB resources in separate Terraform state boundaries.
-- Daily application shutdown means stop the existing application EC2 instance, not ASG scale-in, termination, or replacement.
+- Daily application shutdown means stop both existing application EC2 instances, not ASG scale-in, termination, or replacement.
 - A decision is complete only after implementation and verification.
