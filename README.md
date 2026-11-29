@@ -22,7 +22,7 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 - Load balancing: temporary ALB distributes traffic to both application EC2 instances on port 8080.
 - Data: RDS PostgreSQL plus MongoDB and Redis on a dedicated database EC2.
 - Database EC2 storage: encrypted root EBS plus one additional encrypted EBS volume dedicated to MongoDB at `/data/mongodb`; Redis is disposable and has no separate volume.
-- Application configuration: private S3 object delivered to both application EC2 instances through SSM.
+- Application configuration: private S3 object delivered to both application EC2 instances through SSM and a least-privilege EC2 instance role.
 - Database configuration: local protected environment file on the persistent database EC2.
 - Infrastructure: Terraform.
 - Orchestration: EventBridge, Step Functions, CodeBuild and Lambda.
@@ -34,13 +34,13 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 
 ```text
 .
-├── docs/                       # Architecture, decisions, implementation plan, runbooks
+├── docs/                       # Architecture, decisions, implementation plan, status and runbooks
 ├── deployment/
 │   ├── application/            # Existing application images and Compose configuration
 │   └── database/               # MongoDB + Redis Compose configuration
 └── terraform/
     ├── bootstrap/              # S3 backend bootstrap (separate state)
-    ├── foundation/             # Persistent network, security groups and two app EC2 instances
+    ├── foundation/              # Persistent network, security groups and two app EC2 instances
     ├── modules/                # Reusable networking, security, compute, storage and ALB modules
     └── environments/
         ├── staging/            # Persistent STAGING database/data-tier resources
@@ -58,13 +58,16 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 
 All non-bootstrap stacks use the already bootstrapped private S3 backend and native S3 lock files.
 
+## Project documents
+
+Read these first:
+
+1. [Project status and master checklist](docs/PROJECT-STATUS.md)
+2. [Architecture](docs/ARCHITECTURE.md)
+3. [Architecture decisions](docs/DECISIONS.md)
+4. [Implementation plan](docs/IMPLEMENTATION-PLAN.md)
+
 ## Getting started
-
-Read these documents in order:
-
-1. [Architecture](docs/ARCHITECTURE.md)
-2. [Architecture decisions](docs/DECISIONS.md)
-3. [Implementation plan](docs/IMPLEMENTATION-PLAN.md)
 
 **Important:** Terraform code is not deployed merely because it exists in GitHub. Run `terraform fmt -check`, `terraform init`, `terraform validate` and review `terraform plan` locally before any apply. Do not apply infrastructure until the plan and cost impact have been reviewed.
 
