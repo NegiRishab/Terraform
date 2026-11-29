@@ -1,22 +1,16 @@
 # Reusable Terraform modules
 
-Implemented modules:
+Implemented module code:
 
-- `networking/`: VPC, public/private subnets, internet gateway, NAT gateway and route tables.
+- `networking/`: VPC, two-AZ public/private subnets, internet gateway, NAT gateway and route tables.
 - `security-groups/`: ALB, application, MongoDB/Redis database and RDS security groups.
-- `alb/`: temporary internet-facing ALB, HTTP target group and listener.
-- `compute/`: one persistent private application EC2 instance; daily lifecycle is stop/start, not termination.
-- `storage/`: one encrypted persistent application EBS data volume in the instance's Availability Zone.
+- `iam/`: separate app and database EC2 roles/profiles; app role has SSM and scoped `s3:GetObject` on the application-config prefix.
+- `compute/`: persistent private application EC2 instance with encrypted root EBS, IMDSv2 and Docker/Compose bootstrap.
+- `database-compute/`: persistent private database EC2 instance with encrypted root EBS, IMDSv2 and Docker/Compose bootstrap.
+- `storage/`: encrypted persistent EBS data volume and attachment, used only for MongoDB data.
+- `rds-postgres/`: private encrypted Single-AZ PostgreSQL RDS instance and subnet group.
+- `alb/`: temporary internet-facing ALB, target group, target attachments and HTTP listener.
 
-Planned modules:
+The foundation root owns networking, security groups, IAM and two persistent app EC2 instances. The `environments/staging/` root owns the database EC2, one MongoDB data EBS volume and RDS. The `environments/staging-temporary/` root owns only the ALB resources.
 
-- `iam/`: EC2, Lambda and CodeBuild roles/policies.
-- S3 configuration resources and policies.
-- `database/`: RDS PostgreSQL and persistent database EC2 resources.
-- Lifecycle automation for application, database EC2 and RDS start/stop.
-
-The storage module creates the application data volume only; the environment root owns the EBS attachment to the persistent application EC2 instance. The volume stays attached during normal stop/start operations.
-
-The ALB module is consumed by a separate temporary STAGING Terraform root/state. Its target group will register the existing application EC2 instance using an `aws_lb_target_group_attachment`. The target is expected to become unhealthy while the instance is stopped and healthy after startup and application readiness checks pass.
-
-The compute module creates the EC2 instance only. It does not create the ALB, attach the persistent data volume, or deploy application configuration/images. Each module should define clear inputs and outputs, document lifecycle ownership, and be validated before it is composed into an environment root.
+These modules and roots are code, not proof of deployed AWS resources. Run formatting, initialization, validation and reviewed plans before any apply. Keep persistent and temporary resources in separate state keys; never run a daily full destroy.
