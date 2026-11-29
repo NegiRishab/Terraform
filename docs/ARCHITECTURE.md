@@ -35,9 +35,9 @@ The application runs on **two persistent EC2 instances**, one in each private su
 
 - Morning startup: start both existing stopped EC2 instances. Keep both instance IDs and their respective attached EBS data volumes.
 - Wait for EC2 status checks and SSM connectivity. Update the private S3 application environment object with the current ALB DNS, deliver it through SSM, and start the existing Compose services.
-- Register the existing EC2 instance in the temporary ALB target group and wait for its health check to pass before notifying users.
+- Register both existing EC2 instances in the temporary ALB target group and wait for both health checks to pass before notifying users.
 - Evening shutdown: drain/deregister both ALB targets, stop Compose services cleanly on both instances, then stop both same EC2 instances.
-- Do not terminate or recreate the application EC2 instance in the daily workflow.
+- Do not terminate or recreate either application EC2 instance in the daily workflow.
 - The instance root volume is encrypted but disposable if an intentional replacement is performed. Persistent application data belongs on the separately managed encrypted EBS data volume.
 - Each application EBS data volume is in the same AZ as its EC2 instance and remains attached through normal stop/start cycles. No daily EBS detach/reattach lifecycle automation is needed.
 - Configure an instance profile for SSM and least-privilege S3 config reads. No public IP or public SSH.
@@ -69,7 +69,7 @@ PostgreSQL remains on Amazon RDS, initially Single-AZ. It is stopped/started dai
 ## Network and access
 
 - One VPC across two AZs, two public and two private subnets.
-- ALB spans both public subnets; the application EC2 instance, database EC2 and RDS remain private.
+- ALB spans both public subnets; both application EC2 instances, database EC2 and RDS remain private.
 - ALB target group registers both application EC2 instances and forwards to TCP 8080. Traffic is sent only to healthy targets.
 - ALB security group reaches the app SG on TCP 8080.
 - App SG reaches database EC2 on TCP 27017/6379 and RDS on TCP 5432.
@@ -78,7 +78,7 @@ PostgreSQL remains on Amazon RDS, initially Single-AZ. It is stopped/started dai
 
 ## Configuration and dynamic ALB DNS
 
-A private S3 bucket stores the application environment file. Each morning, after the temporary ALB is created, automation reads its DNS name, updates `FRONTEND_URL` and `PUBLIC_FRONTEND_URL`, writes the refreshed object to S3, and uses SSM to deliver it to the existing app instance before Compose starts.
+A private S3 bucket stores the application environment file. Each morning, after the temporary ALB is created, automation reads its DNS name, updates `FRONTEND_URL` and `PUBLIC_FRONTEND_URL`, writes the refreshed object to S3, and uses SSM to deliver it to both existing app instances before Compose starts.
 
 The frontend uses relative paths, so ALB DNS changes do not require a frontend rebuild. Database configuration remains local to the persistent database EC2.
 
@@ -95,7 +95,7 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 5. Wait for EC2 status checks and SSM online status.
 6. Update the application environment in S3 with current ALB DNS.
 7. SSM delivers the environment file; run migration as a controlled one-shot operation, then start Compose.
-8. Register the existing EC2 instance in the ALB target group and wait for target health.
+8. Ensure both existing EC2 instances are registered in the ALB target group and wait for both targets to become healthy.
 9. Send endpoint notification through SES.
 
 ### Evening
