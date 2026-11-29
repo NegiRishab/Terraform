@@ -18,10 +18,10 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 - Environment: STAGING.
 - Application: existing Docker Compose services (backend, frontend, chat) on two private EC2 instances, one in each AZ.
 - Application lifecycle: start the same two EC2 instances each morning and stop them each evening.
-- Application data: one encrypted persistent EBS data volume per EC2 instance, each in the same AZ and retained attached through stop/start.
+- Application storage: each app EC2 uses only its encrypted root EBS volume; no additional app data EBS volume.
 - Load balancing: temporary ALB distributes traffic to both application EC2 instances on port 8080.
 - Data: RDS PostgreSQL plus MongoDB and Redis on a dedicated database EC2.
-- MongoDB data: dedicated EBS volume mounted at `/data/mongodb`.
+- Database EC2 storage: encrypted root EBS plus one additional encrypted EBS volume dedicated to MongoDB at `/data/mongodb`; Redis is disposable and has no separate volume.
 - Application configuration: private S3 object delivered to both application EC2 instances through SSM.
 - Database configuration: local protected environment file on the persistent database EC2.
 - Infrastructure: Terraform.
@@ -40,7 +40,7 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 │   └── database/               # MongoDB + Redis Compose configuration
 └── terraform/
     ├── bootstrap/              # S3 backend bootstrap (separate state)
-    ├── foundation/             # Persistent network, security groups, two app EC2 instances and attached EBS volumes
+    ├── foundation/             # Persistent network, security groups and two app EC2 instances
     ├── modules/                # Reusable networking, security, compute, storage and ALB modules
     └── environments/
         ├── staging/            # Persistent STAGING database/data-tier resources
@@ -52,8 +52,8 @@ A hands-on, cost-aware AWS infrastructure project for deploying the **existing D
 | Stack | State key | Lifecycle |
 |---|---|---|
 | Bootstrap | `bootstrap/terraform.tfstate` | Persistent |
-| Foundation | `foundation/terraform.tfstate` | Persistent network, security groups, two app EC2 instances and their EBS volumes |
-| STAGING | `staging/terraform.tfstate` | Persistent database EC2 and RDS data resources |
+| Foundation | `foundation/terraform.tfstate` | Persistent network, security groups and two app EC2 instances (root volumes only) |
+| STAGING | `staging/terraform.tfstate` | Persistent database EC2, MongoDB data EBS and RDS resources |
 | STAGING temporary | `staging-temporary/terraform.tfstate` | Created and removed by the daily workflow |
 
 All non-bootstrap stacks use the already bootstrapped private S3 backend and native S3 lock files.
