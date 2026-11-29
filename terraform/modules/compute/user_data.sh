@@ -11,7 +11,8 @@ systemctl enable --now docker
 usermod -aG docker ec2-user
 
 # Amazon Linux 2023 does not include the Docker Compose v2 plugin with Docker.
-# Install the official Compose plugin for the instance CPU architecture.
+# Install a pinned official Compose plugin release for reproducible bootstraps.
+COMPOSE_VERSION="v5.6.0"
 install -d -m 0755 /usr/local/lib/docker/cli-plugins
 case "$(uname -m)" in
   x86_64)
@@ -27,7 +28,7 @@ case "$(uname -m)" in
 esac
 
 curl --fail --silent --show-error --location \
-  "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${COMPOSE_ARCH}" \
+  "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-${COMPOSE_ARCH}" \
   --output /usr/local/lib/docker/cli-plugins/docker-compose
 chmod 0755 /usr/local/lib/docker/cli-plugins/docker-compose
 
