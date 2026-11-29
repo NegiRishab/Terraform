@@ -30,14 +30,16 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Verify routing and least privilege.
 
 ## Phase 3 — Persistent data tier
+
+Repository preparation: Terraform resources, database Compose configuration, MongoDB EBS mount script and post-apply runbook are present. These are code-preparation items only; none of the data-tier AWS resources are marked deployed until the user reviews and applies this root.
 - [ ] Single-AZ RDS PostgreSQL.
 - [ ] Persistent database EC2 with stable private IPv4.
 - [ ] Encrypted database EC2 root EBS volume for OS and container runtime.
 - [ ] Exactly one additional encrypted EBS data volume attached to database EC2 for MongoDB only.
 - [ ] No separate Redis EBS volume; Redis remains disposable.
-- [ ] First-boot-only filesystem creation and UUID mount at `/data/mongodb`.
+- [x] Add a first-boot-only filesystem creation and UUID mount script for `/data/mongodb` (AWS execution/verification still pending).
 - [ ] Ensure MongoDB EBS mount before Docker/MongoDB startup.
-- [ ] Install Docker/Compose and deploy MongoDB/Redis.
+- [x] Add database EC2 user data for Docker/Compose installation and database deployment scripts (AWS execution/verification still pending).
 - [ ] Create protected local database `.env`.
 - [ ] Verify MongoDB persistence, Redis auth and SG restrictions.
 - [ ] Verify app-to-RDS connectivity.
