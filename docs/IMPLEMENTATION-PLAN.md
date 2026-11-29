@@ -43,10 +43,10 @@ Complete one layer at a time and verify it before moving on.
 ## Phase 4 — Persistent application EC2 and EBS
 - [x] Choose two persistent EC2 instances, one per AZ, instead of an ASG.
 - [x] Replace the compute module ASG with one `aws_instance` per AZ (two total).
-- [x] Protect the instance from accidental Terraform destruction.
+- [x] Protect both instances from accidental Terraform destruction.
 - [x] Define one persistent application EBS data volume per instance, each in the same AZ.
 - [ ] Select instance type and approved AMI ID.
-- [ ] Attach each persistent EBS data volume to its AZ-local application EC2 instance once; retain attachments through stop/start.
+- [ ] Verify Terraform's one-time EBS attachment to each AZ-local application EC2 instance; retain attachments through stop/start.
 - [ ] Configure instance profile for SSM and application-config S3 read.
 - [ ] Define safe filesystem format-once and mount-by-UUID behavior.
 - [ ] Deploy exact existing Docker images; no source/image changes.
@@ -64,9 +64,9 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Verify endpoint refresh after ALB recreation.
 
 ## Phase 6 — Lifecycle automation
-- [ ] Lambda/Step Functions workflow to start the existing application EC2 instance.
+- [ ] Lambda/Step Functions workflow to start both existing application EC2 instances.
 - [ ] Wait for EC2 status checks and SSM readiness before deployment.
-- [ ] Stop application services cleanly and stop the same EC2 instance each evening.
+- [ ] Stop application services cleanly on both instances and stop the same two EC2 instances each evening.
 - [ ] Lambda for database EC2/RDS start/stop.
 - [ ] Step Functions morning startup and evening shutdown workflows.
 - [ ] EventBridge schedules and manual triggers.
@@ -78,13 +78,13 @@ Complete one layer at a time and verify it before moving on.
 
 ## Phase 7 — Observability and notifications
 - [ ] SES sender identity and delivery permissions.
-- [ ] Send endpoint only after the ALB target is healthy.
+- [ ] Send endpoint only after both ALB targets are healthy.
 - [ ] CloudWatch logs, metrics, retention and alarms.
 - [ ] Alert on EC2 start/stop, SSM, EBS, ALB, RDS and workflow failures.
 
 ## Phase 8 — Final verification
 - [ ] Verify app EBS data survives EC2 stop/start.
-- [ ] Verify application EC2 instance ID remains the same after each daily cycle.
+- [ ] Verify both application EC2 instance IDs remain the same after each daily cycle.
 - [ ] Verify database EBS survives DB EC2 stop/start.
 - [ ] Verify RDS stop/start and seven-day auto-restart.
 - [ ] Verify dynamic ALB DNS refresh.
