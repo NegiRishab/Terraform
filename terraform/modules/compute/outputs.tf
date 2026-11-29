@@ -1,19 +1,14 @@
-output "launch_template_id" {
-  description = "ID of the application EC2 launch template."
-  value       = aws_launch_template.app.id
+output "instance_id" {
+  description = "ID of the persistent application EC2 instance."
+  value       = aws_instance.app.id
 }
 
-output "launch_template_latest_version" {
-  description = "Latest launch template version used by the ASG."
-  value       = aws_launch_template.app.latest_version
+output "private_ip" {
+  description = "Private IPv4 address of the application EC2 instance."
+  value       = aws_instance.app.private_ip
 }
 
-output "autoscaling_group_name" {
-  description = "Name of the application Auto Scaling Group."
-  value       = aws_autoscaling_group.app.name
-}
-
-output "autoscaling_group_arn" {
-  description = "ARN of the application Auto Scaling Group."
-  value       = aws_autoscaling_group.app.arn
+output "availability_zone" {
+  description = "Availability Zone containing the application EC2 instance."
+  value       = aws_instance.app.availability_zone
 }
