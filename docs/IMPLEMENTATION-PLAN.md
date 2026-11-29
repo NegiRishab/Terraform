@@ -25,7 +25,8 @@ Complete one layer at a time and verify it before moving on.
 - [ ] Two public and two private subnets across two AZs.
 - [ ] IGW, public routes, NAT and private routes.
 - [ ] VPC endpoints where justified.
-- [ ] ALB, app and database security groups.
+- [x] Define shared ALB, application EC2, database EC2 and RDS security groups in the foundation root.
+- [ ] Run a Terraform plan, review the security-group changes, then apply and verify least-privilege connectivity.
 - [ ] Verify routing and least privilege.
 
 ## Phase 3 — Persistent data tier
