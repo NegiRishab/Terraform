@@ -55,7 +55,7 @@
 - NAT Gateway overnight lifecycle and cost.
 - RDS stop/start orchestration, including its seven-day automatic restart behavior.
 - First-boot-only filesystem creation and safe UUID-based mounts for MongoDB EBS.
-- Recovery behavior if the application EC2 instance or its EBS volume becomes unhealthy.
+- Recovery behavior if either application EC2 instance or its EBS volume becomes unhealthy.
 
 ## Change control
 
