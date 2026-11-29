@@ -13,14 +13,16 @@ AWS VPC (2 AZs)
   Public subnets: temporary ALB, NAT
   Private subnets:
     Two persistent application EC2 instances (one per AZ)
+      Each has its encrypted root EBS volume (OS + Docker + Compose)
       Morning: start both same EC2 instances
       Evening: stop both same EC2 instances
-      Each instance keeps its own AZ-local EBS data volume attached
+      No extra application data EBS volume
       No ASG, no daily termination or replacement
-    Persistent database EC2
-      MongoDB 7 -> dedicated EBS data volume (/data/mongodb)
-      Redis 7 -> disposable cache/PubSub
-    Persistent RDS PostgreSQL
+    Persistent database EC2 (one AZ)
+      Encrypted root EBS volume: OS + Docker + Compose
+      One additional encrypted EBS data volume: MongoDB (/data/mongodb)
+      Redis 7: disposable cache/PubSub, no persistent volume
+    Persistent RDS PostgreSQL (managed storage)
 
 Private S3: Terraform state / application config / runtime metadata
 EventBridge -> Step Functions -> CodeBuild (Terraform) + Lambda (AWS APIs)
@@ -33,13 +35,14 @@ SES -> staging endpoint notification
 
 The application runs on **two persistent EC2 instances**, one in each private subnet and Availability Zone. There is no Auto Scaling Group. Both instances run the existing application deployment and are registered as independent targets behind the ALB.
 
-- Morning startup: start both existing stopped EC2 instances. Keep both instance IDs and their respective attached EBS data volumes.
+- Each application EC2 instance has its normal encrypted root EBS volume, configured through `root_block_device`. It contains the operating system, Docker Engine, Docker Compose and host-level runtime files.
+- Do not create or attach a second application EBS data volume. The app instances do not need separate persistent data disks in this design; application state belongs in the database tier or agreed external storage.
+- The root EBS volume remains attached through normal EC2 stop/start. It is configured with `delete_on_termination = true`, so it is deleted only if the instance is terminated.
+- Morning startup: start both existing stopped EC2 instances. Keep both instance IDs.
 - Wait for EC2 status checks and SSM connectivity. Update the private S3 application environment object with the current ALB DNS, deliver it through SSM, and start the existing Compose services.
 - Register both existing EC2 instances in the temporary ALB target group and wait for both health checks to pass before notifying users.
 - Evening shutdown: drain/deregister both ALB targets, stop Compose services cleanly on both instances, then stop both same EC2 instances.
 - Do not terminate or recreate either application EC2 instance in the daily workflow.
-- The instance root volume is encrypted but disposable if an intentional replacement is performed. Persistent application data belongs on the separately managed encrypted EBS data volume.
-- Each application EBS data volume is in the same AZ as its EC2 instance and remains attached through normal stop/start cycles. No daily EBS detach/reattach lifecycle automation is needed.
 - Configure an instance profile for SSM and least-privilege S3 config reads. No public IP or public SSH.
 
 The existing application images remain unchanged:
@@ -53,13 +56,13 @@ Compose exposes frontend host port 8080 for the ALB target group. Backend and ch
 
 ## Database tier
 
-A separate persistent private database EC2 runs MongoDB 7 and Redis 7.
+A separate persistent private database EC2 runs MongoDB 7 and Redis 7 in one Availability Zone.
 
-- MongoDB data is stored on a dedicated EBS filesystem mounted at `/data/mongodb`.
-- Format only on first creation; mount by UUID and ensure mount readiness before Docker starts.
-- Redis is password-protected but disposable (no RDB/AOF persistence).
-- Database EC2 is stopped/started, not terminated daily.
-- Keep a stable private IPv4 address.
+- The database EC2 has an encrypted root EBS volume for its operating system, Docker Engine, Docker Compose and host runtime.
+- Attach exactly one additional encrypted EBS data volume to the database EC2. This volume is dedicated to MongoDB data and mounted at `/data/mongodb`.
+- Redis is password-protected but disposable (no RDB/AOF persistence); it does not need a separate EBS volume.
+- Format the MongoDB data volume only on first creation; mount by UUID and ensure mount readiness before Docker starts.
+- Database EC2 is stopped/started, not terminated daily. Keep a stable private IPv4 address.
 - Allow TCP 27017 and 6379 only from the application security group.
 
 ## PostgreSQL
@@ -89,7 +92,7 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 ### Morning
 
 1. EventBridge triggers the startup Step Functions workflow.
-2. Start database EC2 and RDS; wait for readiness, EBS mount and MongoDB/Redis health.
+2. Start database EC2 and RDS; wait for readiness, MongoDB data-volume mount and MongoDB/Redis health.
 3. Create the temporary ALB/target group resources using their dedicated Terraform state.
 4. Start both existing application EC2 instances; do not create replacements.
 5. Wait for EC2 status checks and SSM online status.
@@ -102,10 +105,9 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 
 1. Deregister/drain both application EC2 targets from the ALB and wait for in-flight requests to finish.
 2. Stop application Compose services cleanly on both instances.
-3. Stop both application EC2 instances. Keep the same instance IDs and their attached persistent EBS volumes.
+3. Stop both application EC2 instances. Keep the same instance IDs.
 4. Delete temporary ALB resources using the dedicated temporary Terraform state.
-5. Stop database EC2 and RDS; retain their EBS/storage.
-6. Retain VPC, subnets, security groups, IAM, S3, automation and persistent data resources.
+5. Stop database EC2 and RDS; retain the database EC2 and its MongoDB EBS data volume.
 
 ## Automation and safety
 
@@ -119,4 +121,4 @@ S3: Block Public Access, encryption, versioning, separate prefixes and least-pri
 - CloudWatch monitors EC2, EBS, RDS, ALB and workflows.
 - SES sends the endpoint only after application health succeeds.
 
-**Critical:** Daily shutdown must stop, not terminate, either application EC2 instance. Keep each persistent data EBS volume attached to its instance in the same AZ. Do not send traffic until both instances are ready and each registered ALB target passes health checks. Do not use daily full Terraform destroy.
+**Critical:** Daily shutdown must stop, not terminate, either application EC2 instance. The app EC2 instances use only their encrypted root EBS volumes. The database EC2 has one separate persistent MongoDB data volume in addition to its root volume. Do not send traffic until both app instances are ready and each registered ALB target passes health checks. Do not use daily full Terraform destroy.
