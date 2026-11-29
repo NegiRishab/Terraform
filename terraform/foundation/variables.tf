@@ -59,14 +59,3 @@ variable "app_instance_profile_name" {
   description = "Existing IAM instance profile with SSM and least-privilege application-config S3 permissions."
   type        = string
 }
-
-variable "app_data_volume_size" {
-  description = "Size in GiB of each AZ-local persistent application EBS data volume."
-  type        = number
-  default     = 30
-
-  validation {
-    condition     = var.app_data_volume_size >= 1 && floor(var.app_data_volume_size) == var.app_data_volume_size
-    error_message = "app_data_volume_size must be a positive whole number of GiB."
-  }
-}
