@@ -55,7 +55,15 @@ variable "app_instance_type" {
   type        = string
 }
 
-variable "app_instance_profile_name" {
-  description = "Existing IAM instance profile with SSM and least-privilege application-config S3 permissions."
+
+variable "app_config_bucket_name" {
+  description = "Private S3 bucket holding the app-config prefix separately from Terraform state."
   type        = string
+  default     = "devsync-staging-tfstate-2026-a7f3c9d2"
+}
+
+variable "app_config_prefix" {
+  description = "S3 key prefix readable by the application EC2 role."
+  type        = string
+  default     = "app-config"
 }
