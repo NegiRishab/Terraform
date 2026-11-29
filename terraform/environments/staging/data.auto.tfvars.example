@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars locally (never commit real values).
+# Obtain the current Amazon Linux 2023 AMI ID from SSM Parameter Store
+# in ap-southeast-2 before planning.
+
+database_ami_id        = "ami-REPLACE_WITH_REAL_AL2023_AMI"
+database_instance_type = "t3.small"
+
+# Use a strong unique password. Terraform state contains this value;
+# the S3 backend must remain private, encrypted and versioned.
+postgres_master_username = "devsync_admin"
+postgres_master_password = "REPLACE_WITH_STRONG_PASSWORD"
+
+# Optional: leave null to use the current RDS PostgreSQL default.
+postgres_engine_version = null
