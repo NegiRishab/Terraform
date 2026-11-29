@@ -71,6 +71,7 @@ This file is the working status summary for the project. The architecture and de
 - [x] Security-group module code exists for ALB, app, database EC2 and RDS.
 - [x] Application EC2 module code exists, including encrypted root EBS, IMDSv2 and SSM-oriented user-data setup.
 - [x] Persistent EBS volume module code exists.
+- [x] EC2 IAM module code exists: separate app/database roles and profiles; app role has SSM plus app-config-prefix GetObject only.
 - [x] ALB module code exists.
 - [x] Application and database Docker Compose files exist and use the pinned application images.
 - [ ] Compose configuration validated with `docker compose config`.
@@ -149,4 +150,4 @@ The backend bootstrap is separate because Terraform cannot store its state in an
 
 ## Next task
 
-Audit and complete the Terraform foundation root: verify the VPC/subnets/routes, security groups, IAM instance profile dependencies and the two application EC2 instances. Run fmt/init/validate/plan and inspect the plan before any apply. Do not create AWS resources until the plan and cost impact have been reviewed.
+Validate the new IAM module and foundation wiring locally with Terraform formatting, initialization and validation. Then inspect the foundation plan to confirm the two app EC2 instances use the new app profile and the database profile is available for the later data-tier root. Do not apply until the plan and cost impact have been reviewed. AWS IAM resources remain uncreated until apply and AWS-side verification.
