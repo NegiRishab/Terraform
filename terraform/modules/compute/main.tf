@@ -40,6 +40,6 @@ resource "aws_instance" "app" {
   })
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 }
