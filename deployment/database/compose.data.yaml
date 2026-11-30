@@ -1,3 +1,4 @@
+
 services:
   # Redis: disposable cache + Pub/Sub.
   redis:
@@ -25,7 +26,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # MongoDB: persistent chat database. EBS must be mounted before Compose starts.
+  # MongoDB: persistent database on dedicated EBS.
   mongo:
     image: mongo:7
     container_name: devsync-mongo
@@ -35,7 +36,11 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD}
       MONGO_INITDB_DATABASE: devsync_chat
     volumes:
-      - /data/mongodb:/data/db
+      - type: bind
+        source: /data/mongodb
+        target: /data/db
+        bind:
+          create_host_path: false
     healthcheck:
       test:
         - CMD-SHELL
