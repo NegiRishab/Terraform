@@ -52,7 +52,16 @@ The user has confirmed that all three Terraform infrastructure roots have been a
 - [x] **Persistent STAGING data tier** — private database EC2 for MongoDB/Redis, MongoDB EBS data volume and private RDS PostgreSQL.
 - [x] **Temporary STAGING** — internet-facing ALB, target group, attachments for the two existing application EC2 instances and HTTP listener.
 
-This records the user's AWS deployment confirmation. It does not claim that every route, IAM permission, security-group rule, SSM command, target health check or application workflow has been independently re-tested in this documentation update.
+The user has now confirmed that the existing DevSync application is deployed and working on **both** application EC2 instances:
+
+- [x] **Application EC2 AZ1** — existing frontend, backend and chat Docker Compose services started successfully.
+- [x] **Application EC2 AZ2** — same existing frontend, backend and chat services started successfully using the pinned Docker Hub images.
+- [x] RDS global CA bundle downloaded and mounted read-only for PostgreSQL TLS verification on the application hosts.
+- [x] Application `.env` files created manually on both application hosts; runtime configuration uses the current ALB HTTP origin for `FRONTEND_URL` and `PUBLIC_FRONTEND_URL`.
+- [x] TypeORM migration executed once from AZ1 against the shared RDS PostgreSQL database. It was intentionally not rerun from AZ2.
+- [x] User confirmed the application is up and working on both application EC2 instances.
+
+This is a user-confirmed deployment milestone. Do not infer that individual ALB target-health transitions, every application workflow, or every security control has been independently re-tested unless separately recorded.
 
 ## Repository and state layout
 
@@ -65,6 +74,7 @@ All roots use the existing private S3 backend bucket and native S3 lock file con
 ## Resource and access rules
 
 - Exactly two persistent application EC2 instances, one per AZ. Keep their instance IDs; daily lifecycle is stop/start, never terminate or replace.
+- Both application EC2 instances run the same existing frontend, backend and chat services with the pinned image tags.
 - One separate persistent database EC2 runs MongoDB 7 and Redis 7.
 - Database EC2 has encrypted root EBS plus exactly one additional encrypted EBS data volume for MongoDB, mounted at `/data/mongodb`.
 - Redis is disposable cache/PubSub and has no persistence volume.
@@ -72,7 +82,8 @@ All roots use the existing private S3 backend bucket and native S3 lock file con
 - ALB forwards to application instances on HTTP 8080. App ingress is only from the ALB security group.
 - App-to-data traffic uses the required private security-group paths: MongoDB 27017, Redis 6379 and PostgreSQL 5432. No database ports are internet-facing.
 - Use SSM for EC2 administration; no public SSH or public EC2 IPs.
-- App configuration belongs in the private S3 `app-config/` prefix. The app role is limited to reading that prefix. Do not use Secrets Manager for this project.
+- App configuration is currently created manually on both app EC2 instances. The planned private S3 `app-config/` object delivery is part of the later automation/configuration-delivery phase; do not claim it is implemented yet.
+- The app role is intended to be limited to reading the required app-config prefix. Do not use Secrets Manager for this project.
 - Do not change the existing application source or pinned Docker images.
 - Never run a daily full destroy.
 
@@ -86,31 +97,61 @@ All roots use the existing private S3 backend bucket and native S3 lock file con
 - [x] Application and database Compose files and deployment scripts.
 - [x] MongoDB EBS first-creation/mount script and deployment runbooks.
 
-## Next phase: manual application deployment
+## Phase completed: manual application deployment
 
-Infrastructure provisioning is complete. Do not begin lifecycle automation yet.
+The manual deployment phase is complete based on the user's confirmation that the application is working on both app EC2 instances.
 
-1. Review the current deployment scripts, Compose files and configuration requirements against the existing working application setup.
-2. Prepare the private S3 application environment object. Never commit real credentials or print secret values.
-3. Use SSM to deliver the required configuration and deployment files to both existing application EC2 instances with restrictive file permissions.
-4. Confirm the persistent database services and RDS are ready and reachable from the application tier.
-5. Deploy the existing pinned images on the two app instances; do not rebuild or change image tags.
-6. Run migrations as a controlled one-time operation, not independently and concurrently on both app instances.
-7. Verify both ALB targets become healthy and test the application end-to-end through the ALB DNS name, including API, chat, database-backed flows, login/invitations and CORS/URL behavior.
-8. Record actual test results and any required fixes before moving to automation.
+1. [x] Confirm database services and RDS are available for the application tier.
+2. [x] Prepare the application environment configuration manually on both app EC2 instances.
+3. [x] Install and verify Docker Engine and Docker Compose on both application hosts.
+4. [x] Install the RDS global CA bundle and configure PostgreSQL TLS verification.
+5. [x] Validate each Compose configuration with `docker compose config -q`.
+6. [x] Deploy the exact existing pinned Docker images on both app EC2 instances; no source changes, image rebuilds or tag changes.
+7. [x] Run the TypeORM database migration once from AZ1 against the shared RDS database.
+8. [x] Start and verify the application Compose stack on both app EC2 instances.
+9. [x] User-confirmed application functionality on both instances.
 
-## Later phases (not started)
+Do not repeat the database migration from AZ2 unless a future schema change specifically requires it. Both application hosts use the same shared RDS database.
 
-- [ ] Lifecycle automation for start/stop and temporary ALB create/delete, with retries, waits, idempotency and failure handling.
-- [ ] CloudWatch logs, metrics, alarms and retention.
-- [ ] SES endpoint/failure notifications after health checks.
-- [ ] Operational runbooks, recovery checks and cost review.
+## Next phase: application configuration delivery and lifecycle automation
+
+Manual deployment used locally prepared `.env` files. The planned S3/SSM configuration delivery and daily lifecycle automation have **not** been completed yet.
+
+1. [ ] Create/update the real application environment object in the private S3 app-config prefix. Never commit real credentials or print secret values.
+2. [ ] Verify the application EC2 instance role can read only the required app-config object/prefix.
+3. [ ] Automate delivery of the S3 configuration to both existing application EC2 instances through SSM with restrictive file permissions.
+4. [ ] Automate startup of the same two application EC2 instances and persistent data services.
+5. [ ] Wait for EC2 status checks, SSM readiness, database readiness and application health.
+6. [ ] Create the temporary ALB from its dedicated Terraform state and refresh the ALB DNS configuration.
+7. [ ] Deliver refreshed configuration through SSM before starting the app Compose services.
+8. [ ] Automate safe shutdown, target draining and stop of the same persistent EC2 instances.
+9. [ ] Delete only temporary ALB resources; never destroy foundation or persistent data resources.
+10. [ ] Add EventBridge schedules and manual triggers.
+11. [ ] Use Step Functions for orchestration, waits, retries, timeouts and failure paths.
+12. [ ] Use CodeBuild for approved Terraform plan/apply/destroy operations and Lambda for narrowly scoped AWS API actions.
+13. [ ] Prevent overlapping workflows and Terraform runs; make actions idempotent.
+14. [ ] Verify persistent EC2 instance IDs and MongoDB data survive lifecycle cycles.
+
+## Later phase: observability and notifications
+
+- [ ] Configure CloudWatch logs, metrics, alarms and retention.
+- [ ] Configure SES sender identity and delivery permissions.
+- [ ] Notify the endpoint only after both ALB targets are healthy.
+- [ ] Add failure notifications and operational runbooks.
+
+## Final verification and operations
+
+- [ ] Verify private-only access to app and database tiers.
+- [ ] Verify encrypted root/data EBS volumes and MongoDB persistence.
+- [ ] Verify RDS stop/start behavior, including AWS's seven-day stopped-instance auto-restart.
+- [ ] Verify dynamic ALB DNS refresh after recreation.
+- [ ] Review IAM least privilege, recovery procedures and actual costs.
 
 ## Important verification boundary
 
-A successful Terraform apply confirms resource provisioning, not application readiness. Track these separately:
-- Infrastructure provisioned: confirmed by the user for all three roots.
-- Application deployed: not yet confirmed.
-- End-to-end application tests: not yet completed.
-- Lifecycle automation: intentionally deferred.
-
+Keep these milestones distinct:
+- Infrastructure provisioned: confirmed by the user for all three Terraform roots.
+- Manual application deployment: completed; user confirmed both application EC2 instances are working.
+- S3-based application configuration delivery: not yet implemented.
+- Daily lifecycle automation: intentionally deferred.
+- CloudWatch/SES operational monitoring and notifications: later work.
