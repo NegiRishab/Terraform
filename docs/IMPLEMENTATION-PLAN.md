@@ -1,98 +1,86 @@
 # Implementation plan and checklist
 
-Complete one layer at a time and verify it before moving on.
+Complete one layer at a time. Keep infrastructure provisioning, application deployment and application verification as separate milestones.
 
-## Phase 0 — Repository and deployment
-- [x] Establish clean repository structure and architecture source of truth.
-- [x] Record frozen application source and image constraints.
-- [x] Create database Compose configuration.
+## Phase 0 — Repository and deployment preparation
+- [x] Establish repository structure and architecture source of truth.
+- [x] Record frozen application source and pinned image constraints.
+- [x] Create application and database Compose configurations.
+- [x] Add application and database deployment scripts/runbooks.
+- [ ] Review deployment scripts and Compose configuration against the existing working deployment.
 - [ ] Validate Compose files with `docker compose config`.
-- [ ] Review environment variable names against the working deployment.
-- [ ] Document deployment and rollback commands.
+- [ ] Document final deployment and rollback commands.
 
-## Phase 1 — Terraform bootstrap
-- [x] Agree on candidate S3 backend bucket name: `devsync-staging-tfstate-2026-a7f3c9d2` (global availability to be checked before apply).
-- [x] Bootstrap private S3 bucket with Block Public Access, encryption and versioning.
+## Phase 1 — Terraform backend bootstrap
+- [x] Create private S3 backend bucket with Block Public Access, encryption and versioning.
 - [x] Configure remote state and native S3 lock file (`use_lockfile = true`).
-- [ ] Define and enforce separate Terraform state, app config and runtime metadata prefixes/policies.
+- [x] Separate state keys for foundation, persistent data tier and temporary ALB.
+- [ ] Review/enforce state, app-config and runtime prefix policies.
 
-## Phase 2 — Persistent network
-- [x] Draft VPC CIDR plan (`10.20.0.0/16`) and two-AZ subnet layout in Terraform.
-- [x] Add reusable networking module and persistent foundation root with S3 remote backend.
-- [ ] Run formatting, initialization, validation and inspect the first Terraform plan.
-- [x] Apply the reviewed foundation root; Terraform outputs confirmed the VPC, subnet, NAT, security-group, IAM and application EC2 resources. Detailed AWS-side verification remains pending.
-- [ ] VPC and CIDR plan (confirm no overlap with existing VPCs before apply).
-- [x] Two public and two private subnet IDs returned by the applied foundation root; verify route-table associations separately.
-- [ ] IGW, public routes, NAT and private routes.
-- [ ] VPC endpoints where justified.
-- [x] Define shared ALB, application EC2, database EC2 and RDS security groups in the foundation root.
-- [x] Apply the foundation root containing shared security groups; verify the actual rules and least-privilege connectivity separately.
-- [ ] Verify routing and least privilege.
+## Phase 2 — Foundation infrastructure
+- [x] Provision the VPC and two-AZ network foundation.
+- [x] Provision public/private subnets and routing/egress resources.
+- [x] Provision shared ALB, application, database EC2 and RDS security groups.
+- [x] Provision IAM roles/instance profiles for the EC2 tiers.
+- [x] Provision two persistent private application EC2 instances, one per AZ.
+- [ ] Complete operational checks for routing, security-group rules, SSM readiness and instance configuration as part of deployment validation.
 
-## Phase 3 — Persistent data tier
+## Phase 3 — Persistent STAGING data tier
+- [x] Provision one private database EC2 instance for MongoDB 7 and Redis 7.
+- [x] Provision encrypted database EC2 root EBS.
+- [x] Provision and attach exactly one additional encrypted MongoDB data EBS volume.
+- [x] Add first-creation-only filesystem creation and UUID mount logic for `/data/mongodb`.
+- [x] Add database EC2 bootstrap and database deployment scripts.
+- [x] Provision private Single-AZ RDS PostgreSQL.
+- [ ] Configure/verify MongoDB EBS mount and database Compose stack through SSM.
+- [ ] Verify MongoDB persistence, Redis authentication and app-to-data connectivity.
 
-Repository preparation: Terraform resources, database Compose configuration, MongoDB EBS mount script and post-apply runbook are present. These are code-preparation items only; none of the data-tier AWS resources are marked deployed until the user reviews and applies this root.
-- [ ] Single-AZ RDS PostgreSQL.
-- [ ] Persistent database EC2 with stable private IPv4.
-- [ ] Encrypted database EC2 root EBS volume for OS and container runtime.
-- [ ] Exactly one additional encrypted EBS data volume attached to database EC2 for MongoDB only.
-- [ ] No separate Redis EBS volume; Redis remains disposable.
-- [x] Add a first-boot-only filesystem creation and UUID mount script for `/data/mongodb` (AWS execution/verification still pending).
-- [ ] Ensure MongoDB EBS mount before Docker/MongoDB startup.
-- [x] Add database EC2 user data for Docker/Compose installation and database deployment scripts (AWS execution/verification still pending).
-- [ ] Create protected local database `.env`.
-- [ ] Verify MongoDB persistence, Redis auth and SG restrictions.
-- [ ] Verify app-to-RDS connectivity.
+## Phase 4 — Temporary STAGING ALB
+- [x] Provision internet-facing ALB across the two public subnets.
+- [x] Provision target group forwarding to the existing app instances on HTTP 8080.
+- [x] Attach/register both persistent application EC2 instances as targets.
+- [x] Provision HTTP listener on port 80.
+- [ ] Verify both targets are healthy after application services are deployed.
+- [ ] Verify ALB DNS access, API routing, invitation links and CORS behavior.
 
-## Phase 4 — Persistent application EC2
-- [x] Choose two persistent EC2 instances, one per AZ, instead of an ASG.
-- [x] Replace the compute module ASG with one `aws_instance` per AZ (two total).
-- [x] Protect both instances from accidental Terraform destruction.
-- [x] Use the EC2 encrypted root EBS volume for OS and container runtime; do not attach extra app data EBS volumes.
-- [ ] Select instance type and approved AMI ID.
-- [ ] Configure instance profile for SSM and application-config S3 read.
-- [x] Add Docker, Docker Compose and Docker group setup to application EC2 user data.
-- [ ] Verify Docker/Compose installation on a launched instance.
-- [ ] Deploy exact existing Docker images; no source/image changes.
-- [ ] Verify application works after EC2 stop/start.
-- [ ] Verify no public IP or SSH access.
+## Phase 5 — Manual application deployment and end-to-end validation (current phase)
+- [ ] Confirm database EC2 MongoDB/Redis services are running and healthy.
+- [ ] Confirm RDS PostgreSQL is available and reachable from app EC2 instances.
+- [ ] Prepare the private S3 application environment object; do not commit real secrets.
+- [ ] Confirm app EC2 instance role can read only the required `app-config/*` object/prefix.
+- [ ] Deliver environment configuration and deployment files to both app EC2 instances through SSM with restrictive permissions.
+- [ ] Deploy the exact existing pinned Docker images; do not modify source, rebuild or change image tags.
+- [ ] Run database migrations once as a controlled one-shot task.
+- [ ] Start and verify the application Compose stack on both app EC2 instances.
+- [ ] Confirm both ALB targets become healthy.
+- [ ] Test the full application through the ALB DNS: frontend, API, authentication, organization/project flows, chat and database-backed operations.
+- [ ] Verify invitation URL, CORS and public URL configuration.
+- [ ] Record test results, known issues and rollback steps.
 
-## Phase 5 — ALB and dynamic endpoint
-- [ ] Create ALB across both public subnets.
-- [ ] Create target group for both app EC2 instances on port 8080.
-- [ ] Register both existing EC2 instances using `aws_lb_target_group_attachment`.
-- [ ] Configure listener and health checks.
-- [ ] Capture ALB DNS and update application S3 environment object.
-- [ ] Deliver updated env using SSM before Compose startup.
-- [ ] Verify CORS and invitation links without source changes.
-- [ ] Verify endpoint refresh after ALB recreation.
-
-## Phase 6 — Lifecycle automation
-- [ ] Lambda/Step Functions workflow to start both existing application EC2 instances.
-- [ ] Wait for EC2 status checks and SSM readiness before deployment.
-- [ ] Stop application services cleanly on both instances and stop the same two EC2 instances each evening.
-- [ ] Lambda for database EC2/RDS start/stop.
-- [ ] Step Functions morning startup and evening shutdown workflows.
-- [ ] EventBridge schedules and manual triggers.
-- [ ] CodeBuild Terraform plan/apply/destroy projects for approved infrastructure and temporary ALB state.
-- [ ] Separate persistent and temporary Terraform state/configuration.
-- [ ] Add retries, timeouts, idempotency and failure recovery.
-- [ ] Prevent overlapping workflows and Terraform runs.
-- [ ] Verify both application EC2 instance IDs remain unchanged across daily cycles.
+## Phase 6 — Lifecycle automation (deferred until manual deployment works)
+- [ ] Automate startup of the same two application EC2 instances and persistent data services.
+- [ ] Wait for EC2 status checks, SSM readiness, database readiness and application health.
+- [ ] Create the temporary ALB from its dedicated Terraform state and refresh the ALB DNS configuration.
+- [ ] Deliver refreshed configuration through SSM before starting the app Compose services.
+- [ ] Automate safe shutdown, target draining and stop of the same persistent EC2 instances.
+- [ ] Delete only temporary ALB resources; never destroy foundation or persistent data resources.
+- [ ] Add EventBridge schedules and manual triggers.
+- [ ] Use Step Functions for orchestration, waits, retries, timeouts and failure paths.
+- [ ] Use CodeBuild for approved Terraform plan/apply/destroy operations and Lambda for narrowly scoped AWS API actions.
+- [ ] Prevent overlapping workflows and Terraform runs; make actions idempotent.
+- [ ] Verify persistent EC2 instance IDs and MongoDB data survive lifecycle cycles.
 
 ## Phase 7 — Observability and notifications
-- [ ] SES sender identity and delivery permissions.
-- [ ] Send endpoint only after both ALB targets are healthy.
-- [ ] CloudWatch logs, metrics, retention and alarms.
-- [ ] Alert on EC2 start/stop, SSM, EBS, ALB, RDS and workflow failures.
+- [ ] Configure CloudWatch logs, metrics, alarms and retention.
+- [ ] Configure SES sender identity and delivery permissions.
+- [ ] Notify the endpoint only after both ALB targets are healthy.
+- [ ] Add failure notifications and operational runbooks.
 
-## Phase 8 — Final verification
-- [ ] Verify application root EBS volumes remain attached through EC2 stop/start.
-- [ ] Verify both application EC2 instance IDs remain the same after each daily cycle.
-- [ ] Verify MongoDB data EBS survives database EC2 stop/start.
-- [ ] Verify RDS stop/start and seven-day auto-restart.
-- [ ] Verify dynamic ALB DNS refresh.
-- [ ] Verify no public access to app or databases.
-- [ ] Review IAM, actual costs, recovery and runbooks.
+## Phase 8 — Final verification and operations
+- [ ] Verify private-only access to app and database tiers.
+- [ ] Verify encrypted root/data EBS volumes and MongoDB persistence.
+- [ ] Verify RDS stop/start behavior, including AWS's seven-day stopped-instance auto-restart.
+- [ ] Verify dynamic ALB DNS refresh after recreation.
+- [ ] Review IAM least privilege, recovery procedures and actual costs.
 
-A checkbox is complete only after implementation and verification. A Terraform plan alone is not deployment.
+A checkbox is complete only after the corresponding implementation or verification has happened. The three infrastructure roots are provisioned; that does not mean application deployment, end-to-end testing or lifecycle automation is complete.

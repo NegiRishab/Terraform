@@ -2,7 +2,17 @@
 
 ## Goal and boundaries
 
-Deploy the existing DevSync application with Terraform and automate its daily lifecycle. Application source and Docker images are frozen: no code changes, rebuilds, or image-tag changes. Region: `ap-southeast-2` (Sydney). Scope: STAGING.
+Deploy the existing DevSync application with Terraform and later automate its daily lifecycle. Application source and Docker images are frozen: no code changes, rebuilds or image-tag changes. Region: `ap-southeast-2` (Sydney). Scope: STAGING.
+
+## Current implementation status
+
+The three infrastructure layers have been provisioned in AWS, as confirmed by the user:
+
+1. Foundation: VPC/networking, shared security/IAM resources and two persistent application EC2 instances.
+2. Persistent STAGING data tier: database EC2 for MongoDB/Redis, MongoDB EBS data disk and private RDS PostgreSQL.
+3. Temporary STAGING: public ALB, target group, target attachments for the two app EC2 instances and HTTP listener.
+
+The next phase is manual application deployment and end-to-end testing. Lifecycle automation is intentionally deferred until the application works through the ALB. Infrastructure provisioning must not be confused with application readiness.
 
 ## Logical architecture
 
@@ -14,8 +24,7 @@ AWS VPC (2 AZs)
   Private subnets:
     Two persistent application EC2 instances (one per AZ)
       Each has its encrypted root EBS volume (OS + Docker + Compose)
-      Morning: start both same EC2 instances
-      Evening: stop both same EC2 instances
+      Existing pinned DevSync Docker images
       No extra application data EBS volume
       No ASG, no daily termination or replacement
     Persistent database EC2 (one AZ)
@@ -25,100 +34,94 @@ AWS VPC (2 AZs)
     Persistent RDS PostgreSQL (managed storage)
 
 Private S3: Terraform state / application config / runtime metadata
-EventBridge -> Step Functions -> CodeBuild (Terraform) + Lambda (AWS APIs)
 SSM -> EC2 commands and config delivery
+
+Later lifecycle automation:
+EventBridge -> Step Functions -> CodeBuild (Terraform) + Lambda (AWS APIs)
 CloudWatch -> logs, metrics, alarms
 SES -> staging endpoint notification
 ```
 
 ## Application compute and storage
 
-The application runs on **two persistent EC2 instances**, one in each private subnet and Availability Zone. There is no Auto Scaling Group. Both instances run the existing application deployment and are registered as independent targets behind the ALB.
+The application runs on two persistent EC2 instances, one in each private subnet and Availability Zone. There is no Auto Scaling Group.
 
-- Each application EC2 instance has its normal encrypted root EBS volume, configured through `root_block_device`. It contains the operating system, Docker Engine, Docker Compose and host-level runtime files.
-- Do not create or attach a second application EBS data volume. The app instances do not need separate persistent data disks in this design; application state belongs in the database tier or agreed external storage.
-- The root EBS volume remains attached through normal EC2 stop/start. It is configured with `delete_on_termination = true`, so it is deleted only if the instance is terminated.
-- Morning startup: start both existing stopped EC2 instances. Keep both instance IDs.
-- Wait for EC2 status checks and SSM connectivity. Update the private S3 application environment object with the current ALB DNS, deliver it through SSM, and start the existing Compose services.
-- Register both existing EC2 instances in the temporary ALB target group and wait for both health checks to pass before notifying users.
-- Evening shutdown: drain/deregister both ALB targets, stop Compose services cleanly on both instances, then stop both same EC2 instances.
-- Do not terminate or recreate either application EC2 instance in the daily workflow.
-- Configure an instance profile for SSM and least-privilege S3 config reads. No public IP or public SSH.
+- Each application EC2 instance has its encrypted root EBS volume for the OS, Docker Engine, Docker Compose and host-level runtime files.
+- Do not create or attach a second application EBS data volume.
+- Keep both app EC2 instance IDs. Daily lifecycle is stop/start, never terminate or replace.
+- SSM is used for administration and configuration delivery. No public IP or public SSH.
+- The existing pinned application images must remain unchanged.
 
-The existing application images remain unchanged:
-
-- Backend: `ankit42098/devsync-main:sha-46986102dd729ae0fcc4950c74af4ddda67e118f-41198550343-1`
-- Frontend: `ankit42098/devsync-frontend:sha-95c8b276bd3f2526d3ac8a8cbbaa59c389c6a880-41198514458-1`
-- Chat: `ankit42098/devsync-chat:sha-774e1cb4326affa1983cb354042501e99e1f8c10-41198535485-1`
-- Migration: `ankit42098/devsync-backend-migrate:sha-46986102dd729ae0fcc4950c74af4ddda67e118f-41198550343-1`
-
-Compose exposes frontend host port 8080 for the ALB target group. Backend and chat remain internal. Frontend already uses relative `/api` and `/chat` paths; do not rebuild it.
+Compose exposes frontend host port 8080 for the ALB target group. Backend and chat remain internal. Frontend uses relative `/api` and `/chat` paths; do not rebuild it.
 
 ## Database tier
 
 A separate persistent private database EC2 runs MongoDB 7 and Redis 7 in one Availability Zone.
 
-- The database EC2 has an encrypted root EBS volume for its operating system, Docker Engine, Docker Compose and host runtime.
-- Attach exactly one additional encrypted EBS data volume to the database EC2. This volume is dedicated to MongoDB data and mounted at `/data/mongodb`.
-- Redis is password-protected but disposable (no RDB/AOF persistence); it does not need a separate EBS volume.
-- Format the MongoDB data volume only on first creation; mount by UUID and ensure mount readiness before Docker starts.
-- Database EC2 is stopped/started, not terminated daily. Keep a stable private IPv4 address.
+- The database EC2 has an encrypted root EBS volume for its operating system and runtime.
+- Exactly one additional encrypted EBS data volume is dedicated to MongoDB and mounted at `/data/mongodb`.
+- Redis is password-protected but disposable (no RDB/AOF persistence) and has no separate EBS volume.
+- Format the MongoDB data volume only on first creation; mount by UUID and ensure mount readiness before MongoDB starts.
+- Keep the database EC2 instance and its data volume; use stop/start, not daily termination.
 - Allow TCP 27017 and 6379 only from the application security group.
 
 ## PostgreSQL
 
-PostgreSQL remains on Amazon RDS, initially Single-AZ. It is stopped/started daily, never deleted. Application uses `DB_URL` and the RDS CA bundle. AWS automatically restarts an RDS instance after seven consecutive days stopped; automation must account for this.
+PostgreSQL runs on private Amazon RDS, initially Single-AZ. The application uses `DB_URL` and the RDS CA bundle. AWS automatically restarts an RDS instance after seven consecutive days stopped; future lifecycle automation must account for this.
 
 ## Network and access
 
 - One VPC across two AZs, two public and two private subnets.
-- ALB spans both public subnets; both application EC2 instances, database EC2 and RDS remain private.
-- ALB target group registers both application EC2 instances and forwards to TCP 8080. Traffic is sent only to healthy targets.
-- ALB security group reaches the app SG on TCP 8080.
-- App SG reaches database EC2 on TCP 27017/6379 and RDS on TCP 5432.
+- ALB spans both public subnets; application EC2 instances, database EC2 and RDS remain private.
+- ALB target group registers both application EC2 instances and forwards to TCP 8080.
+- ALB security group reaches the app security group on TCP 8080.
+- App security group reaches database EC2 on TCP 27017/6379 and RDS on TCP 5432.
 - SSM for administration; no public SSH or public database ingress.
-- NAT provides private-subnet egress where required; lifecycle/cost remains to be finalized.
+- NAT provides private-subnet egress where required.
+
+## Terraform state boundaries
+
+All three roots use separate Terraform states in the same private S3 backend bucket:
+
+- Foundation: `foundation/terraform.tfstate`
+- Persistent STAGING data tier: `staging/data/terraform.tfstate`
+- Temporary ALB: `staging/temporary-alb/terraform.tfstate`
+
+The backend uses S3 versioning/encryption and native S3 lock files. Keep temporary ALB changes isolated from persistent foundation and data resources. Never run a daily full destroy.
 
 ## Configuration and dynamic ALB DNS
 
-A private S3 bucket stores the application environment file. Each morning, after the temporary ALB is created, automation reads its DNS name, updates `FRONTEND_URL` and `PUBLIC_FRONTEND_URL`, writes the refreshed object to S3, and uses SSM to deliver it to both existing app instances before Compose starts.
+A private S3 bucket stores the application environment file under the agreed `app-config/` prefix. The application EC2 role is limited to reading the required app-config object/prefix, not Terraform state. The ALB DNS value must be reflected in the public-facing application URL configuration and delivered through SSM with restrictive file permissions.
 
-The frontend uses relative paths, so ALB DNS changes do not require a frontend rebuild. Database configuration remains local to the persistent database EC2.
+Never commit real credentials or print secret values. Do not introduce Secrets Manager for this project.
 
-S3: Block Public Access, encryption, versioning, separate prefixes and least-privilege policies. Never log or commit real credentials.
+## Current next steps: manual deployment
 
-## Daily lifecycle
+1. Verify database EC2, MongoDB EBS mount, MongoDB and Redis readiness through SSM.
+2. Verify private RDS PostgreSQL readiness and app-tier connectivity.
+3. Prepare the private S3 application environment object.
+4. Deliver the environment and deployment files to both existing app EC2 instances using SSM.
+5. Deploy the exact existing pinned images without rebuilding or changing tags.
+6. Run migrations once as a controlled one-shot task.
+7. Start the Compose stack on both application EC2 instances.
+8. Verify both ALB targets become healthy.
+9. Test frontend, API, authentication, chat, database-backed flows, invitation links and CORS through the ALB DNS.
 
-### Morning
+## Later daily lifecycle (not started)
 
-1. EventBridge triggers the startup Step Functions workflow.
-2. Start database EC2 and RDS; wait for readiness, MongoDB data-volume mount and MongoDB/Redis health.
-3. Create the temporary ALB/target group resources using their dedicated Terraform state.
-4. Start both existing application EC2 instances; do not create replacements.
-5. Wait for EC2 status checks and SSM online status.
-6. Update the application environment in S3 with current ALB DNS.
-7. SSM delivers the environment file; run migration as a controlled one-shot operation, then start Compose.
-8. Ensure both existing EC2 instances are registered in the ALB target group and wait for both targets to become healthy.
-9. Send endpoint notification through SES.
+### Startup
+1. Start persistent database EC2 and RDS; wait for database readiness and MongoDB mount.
+2. Create temporary ALB resources using the dedicated temporary state.
+3. Start the same two application EC2 instances and wait for EC2 status checks and SSM readiness.
+4. Refresh ALB DNS-dependent configuration in S3 and deliver it through SSM.
+5. Run any required one-time migration, start app services and wait for both ALB targets to become healthy.
+6. Notify users only after health checks pass.
 
-### Evening
+### Shutdown
+1. Drain/deregister both ALB targets.
+2. Stop application services cleanly.
+3. Stop the same two application EC2 instances.
+4. Delete only temporary ALB resources using the temporary Terraform state.
+5. Stop persistent database EC2 and RDS; retain all persistent data resources.
 
-1. Deregister/drain both application EC2 targets from the ALB and wait for in-flight requests to finish.
-2. Stop application Compose services cleanly on both instances.
-3. Stop both application EC2 instances. Keep the same instance IDs.
-4. Delete temporary ALB resources using the dedicated temporary Terraform state.
-5. Stop database EC2 and RDS; retain the database EC2 and its MongoDB EBS data volume.
-
-## Automation and safety
-
-- Terraform manages persistent foundation/data resources and temporary ALB resources in separate state boundaries.
-- S3 backend is bootstrapped separately; use native S3 lock files if supported by the pinned Terraform version.
-- EventBridge schedules Step Functions.
-- Step Functions orchestrates waits, retries, timeouts and failure paths.
-- CodeBuild runs Terraform plan/apply/destroy for the temporary ALB and approved infrastructure changes.
-- Lambda uses narrowly scoped AWS APIs for EC2 and RDS start/stop and target registration/deregistration where appropriate.
-- SSM delivers config and runs commands.
-- CloudWatch monitors EC2, EBS, RDS, ALB and workflows.
-- SES sends the endpoint only after application health succeeds.
-
-**Critical:** Daily shutdown must stop, not terminate, either application EC2 instance. The app EC2 instances use only their encrypted root EBS volumes. The database EC2 has one separate persistent MongoDB data volume in addition to its root volume. Do not send traffic until both app instances are ready and each registered ALB target passes health checks. Do not use daily full Terraform destroy.
+Automation will use EventBridge, Step Functions, CodeBuild, Lambda, SSM, CloudWatch and SES. It must include retries, timeouts, idempotency, failure handling and protection against overlapping Terraform operations.
