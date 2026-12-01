@@ -39,6 +39,12 @@ locals {
   database_instance_id = data.terraform_remote_state.staging.outputs.database_ec2_instance_id
   all_instance_ids = concat(local.app_instance_ids, [local.database_instance_id])
 
+  # SSM startup is for the two app instances only; database EC2 is lifecycle-managed separately.
+  app_instance_arns = [
+    for id in local.app_instance_ids :
+    "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/${id}"
+  ]
+
   ec2_instance_arns = [
     for id in local.all_instance_ids :
     "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/${id}"
@@ -92,7 +98,7 @@ data "aws_iam_policy_document" "lifecycle_lambda" {
     sid       = "InvokeOnlyDevSyncAppStartupDocument"
     effect    = "Allow"
     actions   = ["ssm:SendCommand"]
-    resources = concat([local.ssm_document_arn], local.ec2_instance_arns)
+    resources = concat([local.ssm_document_arn], local.app_instance_arns)
   }
 
   statement {
