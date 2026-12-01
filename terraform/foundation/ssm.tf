@@ -39,7 +39,7 @@ resource "aws_ssm_document" "app_refresh_and_start" {
       name   = "refreshValidateAndStart"
       inputs = {
         runCommand = [
-          "set -euo pipefail",
+          "set -eu",
           "APP_DIR='{{ AppDirectory }}'",
           "COMPOSE_FILE=\"$APP_DIR/{{ ComposeFileName }}\"",
           "ENV_FILE=\"$APP_DIR/.env\"",
