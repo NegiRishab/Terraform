@@ -70,7 +70,7 @@ data "aws_iam_policy_document" "lifecycle_lambda" {
   statement {
     sid       = "DescribeLifecycleResources"
     effect    = "Allow"
-    actions   = ["ec2:DescribeInstances", "rds:DescribeDBInstances"]
+    actions   = ["ec2:DescribeInstances", "rds:DescribeDBInstances", "elasticloadbalancing:DescribeLoadBalancers"]
     resources = ["*"]
   }
 
@@ -143,7 +143,7 @@ data "archive_file" "lifecycle_lambda" {
 
 resource "aws_lambda_function" "lifecycle" {
   function_name    = "${var.name_prefix}-lifecycle"
-  description      = "Starts/stops persistent DevSync compute and PostgreSQL, refreshes the S3 application config, and invokes the existing SSM app startup document."
+  description      = "Starts/stops persistent DevSync compute and PostgreSQL, synchronizes the current temporary ALB origin into the private S3 application config, refreshes it on EC2, and starts the existing application."
   role             = aws_iam_role.lifecycle_lambda.arn
   runtime          = "python3.12"
   handler          = "lambda_function.lambda_handler"
@@ -160,6 +160,7 @@ resource "aws_lambda_function" "lifecycle" {
       SSM_DOCUMENT_NAME      = data.terraform_remote_state.foundation.outputs.app_refresh_and_start_ssm_document_name
       CONFIG_BUCKET          = var.app_config_bucket_name
       CONFIG_KEY             = var.app_config_object_key
+      ALB_NAME               = "${var.name_prefix}-alb"
     }
   }
 
