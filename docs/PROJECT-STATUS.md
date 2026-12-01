@@ -1,6 +1,6 @@
 # DevSync AWS project status
 
-Last reviewed: 2026-11-30
+Last reviewed: 2026-12-01
 
 This is the working status summary. It distinguishes Terraform code, resources provisioned in AWS, and application-level verification. The architecture and decisions documents remain the detailed design references.
 
@@ -82,8 +82,9 @@ All roots use the existing private S3 backend bucket and native S3 lock file con
 - ALB forwards to application instances on HTTP 8080. App ingress is only from the ALB security group.
 - App-to-data traffic uses the required private security-group paths: MongoDB 27017, Redis 6379 and PostgreSQL 5432. No database ports are internet-facing.
 - Use SSM for EC2 administration; no public SSH or public EC2 IPs.
-- App configuration is currently created manually on both app EC2 instances. The planned private S3 `app-config/` object delivery is part of the later automation/configuration-delivery phase; do not claim it is implemented yet.
-- The app role is intended to be limited to reading the required app-config prefix. Do not use Secrets Manager for this project.
+- The working `.env` file has been uploaded by the user to the private S3 object `app-config/.env` and its existence was verified. The existing `.env` files on both app EC2 instances remain unchanged; the running application was not interrupted.
+- The app EC2 role is read-only for objects under the configured `app-config/` prefix. A separate Lambda config-updater role is being added with read/write access to the exact `app-config/.env` object only. Do not use Secrets Manager for this project.
+- S3-based delivery to EC2 through SSM is not implemented yet.
 - Do not change the existing application source or pinned Docker images.
 - Never run a daily full destroy.
 
@@ -113,13 +114,26 @@ The manual deployment phase is complete based on the user's confirmation that th
 
 Do not repeat the database migration from AZ2 unless a future schema change specifically requires it. Both application hosts use the same shared RDS database.
 
-## Next phase: application configuration delivery and lifecycle automation
+## Phase 1: application configuration and IAM
 
-Manual deployment used locally prepared `.env` files. The planned S3/SSM configuration delivery and daily lifecycle automation have **not** been completed yet.
+The existing application remains running with its original `.env` files on both app EC2 instances. Do not overwrite those files or restart the application during this IAM/configuration preparation step.
 
-1. [ ] Create/update the real application environment object in the private S3 app-config prefix. Never commit real credentials or print secret values.
-2. [ ] Verify the application EC2 instance role can read only the required app-config object/prefix.
-3. [ ] Automate delivery of the S3 configuration to both existing application EC2 instances through SSM with restrictive file permissions.
+- [x] Upload the working `.env` file to the private S3 object `app-config/.env`; user confirmed upload and verification.
+- [x] Confirm from the Terraform module that the app EC2 role has only `s3:GetObject` for the configured `app-config/` prefix; it has no `PutObject` permission.
+- [x] Add a separate Lambda-trusted config-updater role with `s3:GetObject` and `s3:PutObject` on the exact `app-config/.env` object only.
+- [x] Expose the config-updater role ARN as a Terraform foundation output.
+- [ ] Run Terraform formatting and validation for the foundation root.
+- [ ] Review the Terraform plan and confirm the only infrastructure additions are the new IAM role and its inline policy (plus output changes).
+- [ ] Apply the IAM change and verify the role/policy in AWS.
+- [ ] Verify least privilege: updater can read/update the exact object but cannot list the bucket or access other keys; app EC2 role remains read-only.
+- [ ] Keep the EC2 `.env` files unchanged until SSM delivery is deliberately tested in a later step.
+
+## Next phase: SSM configuration delivery and lifecycle automation
+
+Manual deployment used locally prepared `.env` files. S3/SSM delivery and daily lifecycle automation are not yet complete.
+
+1. [ ] Confirm both app EC2 instances are online as Systems Manager managed nodes.
+2. [ ] Automate delivery of the S3 configuration to both existing application EC2 instances through SSM with restrictive file permissions.
 4. [ ] Automate startup of the same two application EC2 instances and persistent data services.
 5. [ ] Wait for EC2 status checks, SSM readiness, database readiness and application health.
 6. [ ] Create the temporary ALB from its dedicated Terraform state and refresh the ALB DNS configuration.
