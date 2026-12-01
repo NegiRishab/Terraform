@@ -122,18 +122,18 @@ The existing application remains running with its original `.env` files on both 
 - [x] Confirm from the Terraform module that the app EC2 role has only `s3:GetObject` for the configured `app-config/` prefix; it has no `PutObject` permission.
 - [x] Add a separate Lambda-trusted config-updater role with `s3:GetObject` and `s3:PutObject` on the exact `app-config/.env` object only.
 - [x] Expose the config-updater role ARN as a Terraform foundation output.
-- [ ] Run Terraform formatting and validation for the foundation root.
-- [ ] Review the Terraform plan and confirm the only infrastructure additions are the new IAM role and its inline policy (plus output changes).
-- [ ] Apply the IAM change and verify the role/policy in AWS.
-- [ ] Verify least privilege: updater can read/update the exact object but cannot list the bucket or access other keys; app EC2 role remains read-only.
-- [ ] Keep the EC2 `.env` files unchanged until SSM delivery is deliberately tested in a later step.
+- [x] Run Terraform formatting and validation for the foundation root (completed before apply, per user confirmation).
+- [x] Review and apply the foundation Terraform change; user confirmed the config-updater Lambda IAM role and its inline policy were created successfully in AWS.
+- [ ] Independently test least privilege: updater can read/update the exact object but cannot list the bucket or access other keys; app EC2 role remains read-only.
+- [x] Keep both EC2 `.env` files unchanged; the running application was not interrupted.
 
 ## Next phase: SSM configuration delivery and lifecycle automation
 
-Manual deployment used locally prepared `.env` files. S3/SSM delivery and daily lifecycle automation are not yet complete.
+The S3 configuration object and its dedicated updater IAM role are in place. Delivery to the running app instances and daily lifecycle automation are not yet complete.
 
-1. [ ] Confirm both app EC2 instances are online as Systems Manager managed nodes.
-2. [ ] Automate delivery of the S3 configuration to both existing application EC2 instances through SSM with restrictive file permissions.
+1. [ ] Independently verify the config-updater role's exact-object permissions and confirm the app EC2 role remains read-only.
+2. [ ] Confirm both app EC2 instances are online as Systems Manager managed nodes.
+3. [ ] Prepare and test the SSM command to download the S3 configuration with restrictive file permissions. Do not overwrite the working `.env` files until a controlled test is approved.
 4. [ ] Automate startup of the same two application EC2 instances and persistent data services.
 5. [ ] Wait for EC2 status checks, SSM readiness, database readiness and application health.
 6. [ ] Create the temporary ALB from its dedicated Terraform state and refresh the ALB DNS configuration.
