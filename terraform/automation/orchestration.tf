@@ -225,7 +225,7 @@ resource "aws_cloudwatch_event_rule" "start" {
   name                = "${var.name_prefix}-start-schedule"
   description         = "Starts DevSync using the start Step Functions workflow."
   schedule_expression = var.start_schedule_expression
-  is_enabled          = var.enable_start_schedule
+  state               = var.enable_start_schedule ? "ENABLED" : "DISABLED"
 }
 
 resource "aws_cloudwatch_event_target" "start" {
@@ -238,7 +238,7 @@ resource "aws_cloudwatch_event_rule" "stop" {
   name                = "${var.name_prefix}-stop-schedule"
   description         = "Stops DevSync using the stop Step Functions workflow."
   schedule_expression = var.stop_schedule_expression
-  is_enabled          = var.enable_stop_schedule
+  state               = var.enable_stop_schedule ? "ENABLED" : "DISABLED"
 }
 
 resource "aws_cloudwatch_event_target" "stop" {
