@@ -44,7 +44,7 @@ resource "aws_ssm_document" "app_refresh_and_start" {
           "COMPOSE_FILE=\"$APP_DIR/{{ ComposeFileName }}\"",
           "ENV_FILE=\"$APP_DIR/.env\"",
           "CANDIDATE=\"$APP_DIR/.env.candidate.$$\"",
-          "BACKUP=\"$APP_DIR/.env.backup.$(date +%Y%m%d%H%M%S)\"",
+          "BACKUP=\"$APP_DIR/.env.backup.$(date +%Y%m%d%H%M%S).$$\"",
           "cleanup() { rm -f \"$CANDIDATE\"; }",
           "trap cleanup EXIT",
           "test -d \"$APP_DIR\"",
