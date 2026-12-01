@@ -2,7 +2,7 @@
 set -euo pipefail
 
 dnf update -y
-dnf install -y docker curl xfsprogs
+dnf install -y docker  xfsprogs
 systemctl enable --now docker
 usermod -aG docker ec2-user
 
