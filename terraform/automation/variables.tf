@@ -33,3 +33,40 @@ variable "log_retention_days" {
   type        = number
   default     = 30
 }
+
+
+variable "start_schedule_expression" {
+  description = "EventBridge schedule for the DevSync start workflow. Use rate(5 minutes) while testing."
+  type        = string
+  default     = "rate(5 minutes)"
+}
+
+variable "stop_schedule_expression" {
+  description = "EventBridge schedule for the DevSync stop workflow. Use rate(5 minutes) while testing."
+  type        = string
+  default     = "rate(5 minutes)"
+}
+
+variable "enable_start_schedule" {
+  description = "Enable automatic start workflow triggering. Keep false during initial testing."
+  type        = bool
+  default     = false
+}
+
+variable "enable_stop_schedule" {
+  description = "Enable automatic stop workflow triggering. Keep false during initial testing."
+  type        = bool
+  default     = false
+}
+
+variable "infrastructure_start_wait_seconds" {
+  description = "Initial wait after requesting EC2 and RDS startup before ALB provisioning."
+  type        = number
+  default     = 300
+}
+
+variable "application_start_wait_seconds" {
+  description = "Wait after sending the SSM startup command before the start workflow completes."
+  type        = number
+  default     = 120
+}
