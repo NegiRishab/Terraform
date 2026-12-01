@@ -66,7 +66,7 @@ locals {
   codebuild_project_name = aws_codebuild_project.alb_terraform.name
 
   start_state_definition = {
-    Comment = "Start persistent DevSync infrastructure, reconcile the temporary ALB, then start the application."
+    Comment = "Start persistent DevSync infrastructure, create the temporary ALB, synchronize its current HTTP origin into S3, then refresh and start the application."
     StartAt = "StartInfrastructure"
     States = {
       StartInfrastructure = {
@@ -94,6 +94,16 @@ locals {
           ]
         }
         ResultPath = "$.alb_build"
+        Next       = "SyncCurrentAlbUrls"
+      }
+      SyncCurrentAlbUrls = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::lambda:invoke"
+        Parameters = {
+          FunctionName = local.lifecycle_lambda_arn
+          Payload      = { action = "sync-alb-urls" }
+        }
+        ResultPath = "$.alb_config_sync"
         Next       = "StartApplication"
       }
       StartApplication = {
