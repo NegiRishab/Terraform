@@ -82,3 +82,13 @@ output "config_updater_lambda_role_arn" {
   description = "ARN of the Lambda execution role for updating the single application configuration object."
   value       = module.iam.config_updater_lambda_role_arn
 }
+
+output "app_refresh_and_start_ssm_document_name" {
+  description = "Name of the reusable SSM document that safely refreshes the application .env from S3 and starts the existing Compose services."
+  value       = aws_ssm_document.app_refresh_and_start.name
+}
+
+output "app_refresh_and_start_ssm_document_arn" {
+  description = "ARN of the reusable application refresh and startup SSM document."
+  value       = aws_ssm_document.app_refresh_and_start.arn
+}
