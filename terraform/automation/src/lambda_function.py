@@ -7,6 +7,7 @@ ec2 = boto3.client("ec2")
 rds = boto3.client("rds")
 ssm = boto3.client("ssm")
 s3 = boto3.client("s3")
+elbv2 = boto3.client("elbv2")
 
 APP_INSTANCE_IDS = json.loads(os.environ["APP_INSTANCE_IDS"])
 DATABASE_INSTANCE_ID = os.environ["DATABASE_INSTANCE_ID"]
@@ -14,6 +15,7 @@ RDS_INSTANCE_ID = os.environ["RDS_INSTANCE_ID"]
 SSM_DOCUMENT_NAME = os.environ["SSM_DOCUMENT_NAME"]
 CONFIG_BUCKET = os.environ["CONFIG_BUCKET"]
 CONFIG_KEY = os.environ["CONFIG_KEY"]
+ALB_NAME = os.environ["ALB_NAME"]
 ALL_INSTANCE_IDS = APP_INSTANCE_IDS + [DATABASE_INSTANCE_ID]
 
 
@@ -106,6 +108,22 @@ def _update_application_config(updates):
     return {"updated_keys": sorted(updates.keys()), "object_updated": True}
 
 
+def _sync_alb_urls_to_application_config():
+    response = elbv2.describe_load_balancers(Names=[ALB_NAME])
+    load_balancers = response.get("LoadBalancers", [])
+    if len(load_balancers) != 1:
+        raise RuntimeError(f"Expected exactly one ALB named {ALB_NAME}.")
+
+    dns_name = load_balancers[0]["DNSName"]
+    origin = f"http://{dns_name}"
+    result = _update_application_config({
+        "FRONTEND_URL": origin,
+        "PUBLIC_FRONTEND_URL": origin,
+    })
+    # Return only the ALB DNS and updated key names; never return .env contents.
+    return {"alb_dns_name": dns_name, **result}
+
+
 def _start_application():
     response = ssm.send_command(
         InstanceIds=APP_INSTANCE_IDS,
@@ -148,6 +166,12 @@ def lambda_handler(event, context):
             "config": _update_application_config(event.get("updates")),
         }
 
+    if action == "sync-alb-urls":
+        return {
+            "action": action,
+            "config": _sync_alb_urls_to_application_config(),
+        }
+
     if action == "start-application":
         return {
             "action": action,
@@ -156,5 +180,5 @@ def lambda_handler(event, context):
 
     raise ValueError(
         "Unsupported action. Use start-infrastructure, stop-infrastructure, "
-        "update-application-config, or start-application."
+        "update-application-config, sync-alb-urls, or start-application."
     )
