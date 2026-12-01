@@ -1,0 +1,39 @@
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  install:
+    commands:
+      - terraform version
+  pre_build:
+    commands:
+      - |
+        set -euo pipefail
+        if [[ "${TF_OPERATION:-UNSET}" != "create" && "${TF_OPERATION:-UNSET}" != "destroy" ]]; then
+          echo "TF_OPERATION must be create or destroy."
+          exit 2
+        fi
+        if [[ "${TF_OPERATION}" == "destroy" && "${CONFIRM_DESTROY:-NO}" != "YES" ]]; then
+          echo "Destroy blocked. Set CONFIRM_DESTROY=YES explicitly."
+          exit 3
+        fi
+        cd terraform/environments/staging-temporary
+        terraform init -input=false
+  build:
+    commands:
+      - |
+        set -euo pipefail
+        cd terraform/environments/staging-temporary
+        terraform validate
+        if [[ "${TF_OPERATION}" == "create" ]]; then
+          terraform plan -input=false -out=tfplan
+        else
+          terraform plan -destroy -input=false -out=tfplan
+        fi
+        terraform apply -input=false -auto-approve tfplan
+        terraform output -json
+  post_build:
+    commands:
+      - echo "Temporary ALB Terraform operation completed."
