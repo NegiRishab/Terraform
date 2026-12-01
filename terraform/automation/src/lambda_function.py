@@ -3,8 +3,6 @@ import os
 import re
 
 import boto3
-from botocore.exceptions import ClientError
-
 ec2 = boto3.client("ec2")
 rds = boto3.client("rds")
 ssm = boto3.client("ssm")
@@ -102,7 +100,6 @@ def _update_application_config(updates):
         Key=CONFIG_KEY,
         Body=body.encode("utf-8"),
         ContentType="text/plain",
-        ServerSideEncryption="AES256",
     )
 
     # Never log the .env contents or any updated values.
