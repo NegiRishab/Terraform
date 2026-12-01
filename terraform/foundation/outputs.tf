@@ -77,3 +77,8 @@ output "database_instance_profile_name" {
   description = "Instance profile for the future persistent database EC2 instance."
   value       = module.iam.database_instance_profile_name
 }
+
+output "config_updater_lambda_role_arn" {
+  description = "ARN of the Lambda execution role for updating the single application configuration object."
+  value       = module.iam.config_updater_lambda_role_arn
+}
