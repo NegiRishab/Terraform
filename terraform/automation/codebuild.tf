@@ -120,7 +120,9 @@ data "aws_iam_policy_document" "alb_terraform_codebuild" {
       "elasticloadbalancing:ModifyLoadBalancerAttributes",
       "elasticloadbalancing:ModifyTargetGroup",
       "elasticloadbalancing:RegisterTargets",
-      "elasticloadbalancing:RemoveTags"
+      "elasticloadbalancing:RemoveTags",
+      "elasticloadbalancing:SetSecurityGroups",
+      "elasticloadbalancing:SetSubnets"
     ]
     resources = ["*"]
   }
