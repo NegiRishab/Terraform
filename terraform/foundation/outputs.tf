@@ -92,13 +92,3 @@ output "app_refresh_and_start_ssm_document_arn" {
   description = "ARN of the reusable application refresh and startup SSM document."
   value       = aws_ssm_document.app_refresh_and_start.arn
 }
-
-output "app_stop_ssm_document_name" {
-  description = "Name of the reusable SSM document that gracefully stops the existing application Compose services."
-  value       = aws_ssm_document.app_stop.name
-}
-
-output "app_stop_ssm_document_arn" {
-  description = "ARN of the reusable application shutdown SSM document."
-  value       = aws_ssm_document.app_stop.arn
-}
