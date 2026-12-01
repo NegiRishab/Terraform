@@ -1,6 +1,6 @@
 output "db_instance_id" {
   description = "RDS DB instance identifier."
-  value       = aws_db_instance.postgres.id
+  value       = aws_db_instance.postgres.identifier
 }
 
 output "endpoint" {
