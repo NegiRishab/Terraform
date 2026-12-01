@@ -32,23 +32,26 @@ data "aws_iam_policy_document" "alb_terraform_codebuild" {
   }
 
   statement {
-    sid       = "ReadTerraformStateBucketMetadata"
-    effect    = "Allow"
-    actions   = ["s3:GetBucketLocation", "s3:GetBucketVersioning"]
+    sid    = "ReadTerraformStateBucketMetadata"
+    effect = "Allow"
+    actions = [
+      "s3:GetBucketLocation",
+      "s3:GetBucketVersioning"
+    ]
     resources = ["arn:${data.aws_partition.current.partition}:s3:::${var.state_bucket_name}"]
   }
 
   statement {
-    sid    = "ListOnlyRequiredTerraformStatePrefixes"
-    effect = "Allow"
-    actions = ["s3:ListBucket"]
+    sid       = "ListOnlyRequiredTerraformStatePrefixes"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
     resources = ["arn:${data.aws_partition.current.partition}:s3:::${var.state_bucket_name}"]
 
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
       values = [
-        "foundation/foundation/terraform.tfstate",
+        "foundation/terraform.tfstate",
         "staging/temporary-alb/terraform.tfstate",
         "staging/temporary-alb/terraform.tfstate.tflock"
       ]
@@ -94,7 +97,7 @@ data "aws_iam_policy_document" "alb_terraform_codebuild" {
   }
 
   statement {
-    sid    = "ManageOnlyApplicationLoadBalancerResources"
+    sid    = "ManageLoadBalancerResources"
     effect = "Allow"
     actions = [
       "elasticloadbalancing:AddTags",
@@ -133,19 +136,17 @@ resource "aws_cloudwatch_log_group" "alb_terraform_codebuild" {
 }
 
 resource "aws_codebuild_project" "alb_terraform" {
-  name          = "${var.name_prefix}-alb-terraform"
-  description   = "Creates or destroys only the DevSync STAGING temporary ALB Terraform root."
-  service_role  = aws_iam_role.alb_terraform_codebuild.arn
-  build_timeout = 30
+  name           = "${var.name_prefix}-alb-terraform"
+  description    = "Creates or destroys only the DevSync STAGING temporary ALB Terraform root."
+  service_role   = aws_iam_role.alb_terraform_codebuild.arn
+  build_timeout  = 30
   queued_timeout = 30
 
   concurrent_build_limit = 1
 
   source {
-    type            = "GITHUB"
-    location        = "https://github.com/NegiRishab/Terraform.git"
-    git_clone_depth = 1
-    buildspec       = "terraform/automation/buildspec.yml"
+    type      = "NO_SOURCE"
+    buildspec = file("${path.module}/buildspec.yml")
   }
 
   environment {
