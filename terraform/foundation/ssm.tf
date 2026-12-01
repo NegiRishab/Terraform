@@ -76,3 +76,55 @@ resource "aws_ssm_document" "app_refresh_and_start" {
     Environment = "STAGING"
   }
 }
+
+# Reusable SSM command for gracefully stopping the existing application
+# Compose services without removing containers, networks, or persistent files.
+resource "aws_ssm_document" "app_stop" {
+  name            = "${var.name_prefix}-app-stop"
+  document_type   = "Command"
+  document_format = "JSON"
+
+  content = jsonencode({
+    schemaVersion = "2.2"
+    description   = "Gracefully stop the existing DevSync application Compose services without removing containers or networks."
+    parameters = {
+      AppDirectory = {
+        type           = "String"
+        default        = "/opt/devsync"
+        description    = "Directory containing the existing application Compose file."
+        allowedPattern = "^/[A-Za-z0-9._/-]+$"
+      }
+      ComposeFileName = {
+        type           = "String"
+        default        = "docker-compose.yaml"
+        description    = "Existing Docker Compose file name."
+        allowedPattern = "^[A-Za-z0-9._-]+$"
+      }
+    }
+    mainSteps = [{
+      action = "aws:runShellScript"
+      name   = "stopApplication"
+      inputs = {
+        runCommand = [
+          "set -eu",
+          "APP_DIR='{{ AppDirectory }}'",
+          "COMPOSE_FILE=\"$APP_DIR/{{ ComposeFileName }}\"",
+          "test -d \"$APP_DIR\"",
+          "test -f \"$COMPOSE_FILE\"",
+          "docker compose --project-directory \"$APP_DIR\" -f \"$COMPOSE_FILE\" stop",
+          "if [ -n \"$(docker compose --project-directory \"$APP_DIR\" -f \"$COMPOSE_FILE\" ps --services --filter status=running)\" ]; then",
+          "  echo 'ERROR: One or more Compose services are still running.' >&2",
+          "  exit 1",
+          "fi",
+          "echo 'APPLICATION_STOP_SUCCESS'"
+        ]
+      }
+    }]
+  })
+
+  tags = {
+    Name        = "${var.name_prefix}-app-stop"
+    Purpose     = "Graceful application shutdown"
+    Environment = "STAGING"
+  }
+}
