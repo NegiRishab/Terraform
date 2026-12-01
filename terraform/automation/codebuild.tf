@@ -119,6 +119,7 @@ data "aws_iam_policy_document" "alb_terraform_codebuild" {
       "elasticloadbalancing:ModifyListener",
       "elasticloadbalancing:ModifyLoadBalancerAttributes",
       "elasticloadbalancing:ModifyTargetGroup",
+      "elasticloadbalancing:ModifyTargetGroupAttributes",
       "elasticloadbalancing:RegisterTargets",
       "elasticloadbalancing:RemoveTags",
       "elasticloadbalancing:SetSecurityGroups",
