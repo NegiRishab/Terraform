@@ -6,7 +6,13 @@ env:
 phases:
   install:
     commands:
-      - terraform version
+      - |
+        set -euo pipefail
+        TERRAFORM_VERSION="1.10.5"
+        curl -fsSLo /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+        sudo unzip -o /tmp/terraform.zip -d /usr/local/bin
+        terraform version
+        git clone --depth 1 --branch main https://github.com/NegiRishab/Terraform.git "$CODEBUILD_SRC_DIR/repo"
   pre_build:
     commands:
       - |
@@ -19,13 +25,13 @@ phases:
           echo "Destroy blocked. Set CONFIRM_DESTROY=YES explicitly."
           exit 3
         fi
-        cd terraform/environments/staging-temporary
+        cd "$CODEBUILD_SRC_DIR/repo/terraform/environments/staging-temporary"
         terraform init -input=false
   build:
     commands:
       - |
         set -euo pipefail
-        cd terraform/environments/staging-temporary
+        cd "$CODEBUILD_SRC_DIR/repo/terraform/environments/staging-temporary"
         terraform validate
         if [[ "${TF_OPERATION}" == "create" ]]; then
           terraform plan -input=false -out=tfplan
