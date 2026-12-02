@@ -32,8 +32,8 @@ resource "aws_db_instance" "postgres" {
   backup_retention_period = 1
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
-  deletion_protection        = true
-  skip_final_snapshot        = false
+  deletion_protection        = false
+  skip_final_snapshot        = true
   final_snapshot_identifier  = "${var.name_prefix}-postgres-final"
 
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
